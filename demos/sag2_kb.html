@@ -272,6 +272,10 @@ input[type=range]{accent-color:#7d9187;}
 .chips-legend .more{color:var(--ink-4);}
 .kvnote{grid-column:1/-1;margin-top:6px;font-size:11.5px;line-height:1.6;color:var(--ink-2);background:#fbf6ec;border:1px solid #eadfc6;border-radius:8px;padding:8px 10px;font-family:inherit;font-weight:400;}
 @media (max-width:900px){.arms{grid-template-columns:1fr;}}
+
+/* ---- R72 二轮 ---- */
+.cmp td[title]{cursor:zoom-in;}
+.cmp td[title].full{white-space:normal;word-break:break-all;}
 </style>
 </head>
 <body data-workbench-token-patch="r52">
@@ -364,7 +368,7 @@ input[type=range]{accent-color:#7d9187;}
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="cardPipe" hidden>
       <h2>检索管道 <span class="n">L0 语料/权限 → L1 检索器（BM25 或向量）→ L2 Jev 证据判断 → L3 多跳扩展 → L4 裁决 → L5 答案层 · 点击节点展开输入输出</span></h2>
       <div id="pipe"></div>
     </div>
@@ -376,7 +380,7 @@ input[type=range]{accent-color:#7d9187;}
       <span class="demo-flag" id="genFlag">⚠ 答案生成层未产出：GLM 通道不可用，本页不会用别的内容冒充生成答案</span>
     </div>
 
-    <div class="card">
+    <div class="card" id="cardCmp">
       <h2>对照组：纯 BM25 vs RAG 向量 vs SAG2 <span class="n">同语料 · 同 top-k · 同题集，三条臂分开跑</span>
         <span class="sp">
           <button class="btn sm" id="cmpB" onclick="runArm('bm25')">跑 BM25 臂</button>
@@ -457,6 +461,7 @@ try{ var _mc=JSON.parse(localStorage.getItem("finjev_cfg_v1")||"null");
   if(_mc){ if(_mc.jevKey) CFG.jevKey=_mc.jevKey; if(_mc.jevModel) CFG.jevModel=_mc.jevModel; } }catch(e){}
 function cfgKey(){ return CFG.jevKey||"BUILTIN_JEV"; }
 function reveal(id){ var e=document.getElementById(id); if(e) e.removeAttribute("hidden"); }
+document.addEventListener("click",function(e){ var td=e.target.closest(".cmp td[title]"); if(td) td.classList.toggle("full");});
 function toast(t){ var el=document.getElementById("toast"); el.textContent=t; el.classList.add("show"); clearTimeout(toast._h); toast._h=setTimeout(function(){ el.classList.remove("show"); },2600); }
 function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
 function fmt(x){ return (x==null)?"—":(Math.round(x*1000)/1000); }
@@ -1252,6 +1257,7 @@ async function runOne(mode){
   mode=(mode==="rag"||mode==="bm25")?mode:"sag2";
   var q=P("q").value.trim();
   if(!q){ toast("请先输入问题，或点下面的题集 chip"); return; }
+  reveal("cardPipe");
   var p=params();
   if(!(NET.sag2&&NET.sag2.ok)){
     var okp=await probeSag2();
@@ -1506,6 +1512,7 @@ function renderHero(){
 }
 renderHero();
 function renderCmp(){
+  window.ARM_TOPK=window.ARM_TOPK||{};var tks=ARM_DEFS.map(function(o){ return ARM_TOPK[o[0]]; }).filter(Boolean);var tkStr=(tks.length&&tks.every(function(v){ return v===tks[0]; }))?tks[0]:(tks.length?tks.join("/"):"—");
   var M={}; ARM_DEFS.forEach(function(o){ M[o[0]]=metrics(armRows(o[0])); });
   var live=ARM_DEFS.filter(function(o){ return M[o[0]]; });
   if(!live.length) return;
@@ -1525,7 +1532,7 @@ function renderCmp(){
   function grp(t){ return '<tr><td colspan="'+(ARM_DEFS.length+1)+'" style="background:var(--bg);color:var(--ink-3);font-size:11px;font-weight:700;letter-spacing:.4px">'+t+'</td></tr>'; }
   function bad(x){ return x?('<span style="color:var(--red);font-weight:700" title="接口/参数报错，不计入任何指标"> +'+x+' 失败</span>'):''; }
   var ansN=Math.max.apply(null,live.map(function(o){ return M[o[0]].ans; }));
-  var h='<table class="cmp"><thead><tr><th scope="col">指标（同语料 · 同 top_k='+params().top_k+' · 同 '+QUESTIONS.length+' 题）</th>'
+  var h='<table class="cmp"><thead><tr><th scope="col">指标（同语料 · 同 top_k='+tkStr+' · 同 '+QUESTIONS.length+' 题）</th>'
     +ARM_DEFS.map(function(o){ return '<th'+(M[o[0]]?"":" class='na'")+'>'+o[1]+'</th>'; }).join("")+'</tr></thead><tbody>';
   h+=grp('① 检索层 · gold 段落有没有被检回来（三臂全量都跑）');
   h+=line('已跑题数（计入指标）',function(m){ return n(m.n,m.n+bad(m.bad)); });
@@ -1593,7 +1600,7 @@ function renderCmp(){
 }
 var ARM_BTN={bm25:"cmpB",rag:"cmpR",sag2:"cmpS"};
 var ARM_LBL={bm25:"跑 BM25 臂",rag:"跑 RAG 臂",sag2:"跑 SAG2 臂"};
-async function runArm(arm){
+async function runArm(arm){ window.ARM_TOPK=window.ARM_TOPK||{}; try{ ARM_TOPK[arm]=P("topk").value; }catch(e){}
   if(ARM_BTN[arm]===undefined) arm="sag2";
   if(window.ARM_BUSY){ toast("另一臂还在跑，等它完成或点「停止」"); return; }
   window.ARM_BUSY=true;
@@ -1672,7 +1679,7 @@ async function runArm(arm){
   }catch(e){
     toast("评测异常："+String(e).slice(0,80));
   }finally{
-    btn.disabled=false; btn.textContent=ARM_LBL[arm]; ["bm25","rag","sag2"].forEach(function(a){ var b=P(ARM_BTN[a]); if(b){ b.disabled=false; b.textContent=ARM_LBL[a]; } }); window.ARM_BUSY=false;
+    btn.disabled=false; btn.textContent=ARM_LBL[arm]; ["bm25","rag","sag2"].forEach(function(a){ var b=P(ARM_BTN[a]); if(b){ b.disabled=false; b.textContent=ARM_LBL[a]; } }); window.ARM_BUSY=false; if(arm==="sag2"){ var c=P("cardCmp"); if(c) c.scrollIntoView({behavior:"smooth",block:"start"}); }
     P("cmpX").style.display="none";
     setTimeout(function(){ pr.classList.remove("show"); },600);
   }
@@ -1691,7 +1698,7 @@ function clearAll(){
   P("evrounds").innerHTML='<div id="empty">—</div>';
   P("cmp").innerHTML='<div id="empty">尚未评测 —— BM25 / RAG 两臂不调 Jev（检索层）秒出，SAG2 臂逐题真实调 Jev（15 题 × ≤2 轮）。开了「答案要点支撑」后三臂都再各调一次 Jev 判要点。</div>';
   P("jlog").textContent="—";
-  ["cardRep","cardEv","cardLog"].forEach(function(id){ var e=P(id); if(e) e.setAttribute("hidden",""); });
+  ["cardRep","cardEv","cardLog","cardPipe"].forEach(function(id){ var e=P(id); if(e) e.setAttribute("hidden",""); });
   renderHero();
   P("demoFlag").className="demo-flag";
   P("genFlag").className="demo-flag";
