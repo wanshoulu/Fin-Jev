@@ -241,6 +241,37 @@ table{font-variant-numeric:tabular-nums;}
 button,select,input,textarea{touch-action:manipulation;}
 .pl-head:focus-visible{outline:2px solid #0e7a5f;outline-offset:2px;border-radius:6px;}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important;}}
+
+/* ---- R71 记分牌重设计 ---- */
+:root{--arm-bm25:#5b6b7a;--arm-rag:#2f6fb3;--arm-sag2:#0e7a5f;}
+[hidden]{display:none !important;}
+input[type=range]{accent-color:#7d9187;}
+.hero{background:linear-gradient(160deg,#13211b,#1c2f27);border-radius:12px;padding:16px 18px 14px;margin:0 0 14px;color:#e8efe9;}
+.hero .hh{display:flex;align-items:baseline;gap:10px;margin-bottom:11px;flex-wrap:wrap;}
+.hero .hh b{font-size:15px;font-weight:700;}
+.hero .hh span{font-size:11.5px;color:#9fb3a6;}
+.arms{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.arm{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10);border-radius:10px;padding:11px 13px 10px;position:relative;}
+.arm.lead{background:rgba(255,255,255,.11);border-color:rgba(255,255,255,.30);}
+.arm .an{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;}
+.arm .an i{width:9px;height:9px;border-radius:3px;display:inline-block;flex:0 0 auto;}
+.arm[data-arm="bm25"] .an i{background:var(--arm-bm25);}
+.arm[data-arm="rag"] .an i{background:var(--arm-rag);}
+.arm[data-arm="sag2"] .an i{background:var(--arm-sag2);}
+.arm .big{font-size:34px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums;margin:5px 0 3px;letter-spacing:-.5px;}
+.arm .big small{font-size:12px;font-weight:600;color:#9fb3a6;letter-spacing:0;margin-left:5px;}
+.arm .sub2{font-size:11.5px;color:#9fb3a6;line-height:1.55;}
+.arm .tag{position:absolute;top:9px;right:11px;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:20px;background:rgba(255,255,255,.16);}
+.arm .idle{font-size:11.5px;color:#8fa396;line-height:1.5;}
+.hero .cta{margin-top:11px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.hero .cta .tip{color:#8fa396;font-size:11px;}
+.chips{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior:contain;padding-bottom:5px;}
+.chip{white-space:nowrap;flex:0 0 auto;}
+.chips-legend{display:flex;gap:12px;margin-top:6px;font-size:11px;color:var(--ink-3);flex-wrap:wrap;}
+.chips-legend i{width:8px;height:8px;border-radius:3px;display:inline-block;margin-right:4px;vertical-align:middle;border:1px solid rgba(0,0,0,.18);}
+.chips-legend .more{color:var(--ink-4);}
+.kvnote{grid-column:1/-1;margin-top:6px;font-size:11.5px;line-height:1.6;color:var(--ink-2);background:#fbf6ec;border:1px solid #eadfc6;border-radius:8px;padding:8px 10px;font-family:inherit;font-weight:400;}
+@media (max-width:900px){.arms{grid-template-columns:1fr;}}
 </style>
 </head>
 <body data-workbench-token-patch="r52">
@@ -296,7 +327,7 @@ button,select,input,textarea{touch-action:manipulation;}
 <header class="topbar">
   <div class="brand">
     <span class="brand-mark"></span>
-    <span class="brand-name">SAG2 知识库多跳检索台<span class="sub">三臂对照：纯 BM25 / RAG 向量单轮 / SAG2 多跳证据裁决 · 答案要点支撑由 Jev 判 · 生成层可选</span></span>
+    <span class="brand-name">SAG2 知识库多跳检索台<span class="sub">同一批题交给三条检索臂对照，答案要点够不够支撑由 Jev 逐条判，生成层可选</span></span>
   </div>
   <div class="btns">
     <button class="btn dark" onclick="selfTest()">连接自检</button>
@@ -305,6 +336,16 @@ button,select,input,textarea{touch-action:manipulation;}
   </div>
 </header>
 <div id="netbar" aria-live="polite">通道检测中…</div>
+<div class="hero">
+  <div class="hh"><b>三臂记分牌</b><span>三条臂跑同一批题，只有检索器不同；要点支撑率由 Jev 逐条判</span></div>
+  <div class="arms" id="arms"></div>
+  <div class="cta" id="heroCta">
+    <button class="btn primary" onclick="runArm('sag2')">跑 SAG2 臂</button>
+    <button class="btn dark" onclick="runArm('rag')">跑 RAG 向量臂</button>
+    <button class="btn dark" onclick="runArm('bm25')">跑 BM25 臂</button>
+    <span class="tip">SAG2 逐题真调 Jev，15 题约 13 秒；另两臂只跑检索层，秒出</span>
+  </div>
+</div>
 
 <div class="main">
   <div class="colL">
@@ -314,6 +355,7 @@ button,select,input,textarea{touch-action:manipulation;}
         <span class="sp"><button class="btn sm" onclick="loadEval(true)">↻ 重载题集</button></span></h2>
       <textarea id="q" placeholder="输入业务问题…&#10;例如：人在外地出差，银行卡丢了，最快几天能拿到新卡？需要哪些手续？" aria-label="业务问题"></textarea>
       <div class="chips" id="qchips"></div>
+      <div class="chips-legend" id="chipsLegend"></div>
       <div class="inrow">
         <button class="btn primary" id="go" onclick="runOne('sag2')">SAG2 检索</button>
         <button class="btn" id="gor" onclick="runOne('rag')">只跑 RAG 向量（对照）</button>
@@ -327,7 +369,7 @@ button,select,input,textarea{touch-action:manipulation;}
       <div id="pipe"></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="cardRep" hidden>
       <h2>证据裁决 <span class="n">每条引用带 source_id / 文号 / 版本 / 生效日期 / owner / 权限标签</span></h2>
       <div id="rep"><div id="empty">尚无结果 —— 选一道题或自己写问题，点「SAG2 检索」</div></div>
       <span class="demo-flag" id="demoFlag">⚠ 本地启发式·演示：Jev 不可用，证据概率由词法重叠估算，仅供界面演示，不得当作真实判定</span>
@@ -374,12 +416,12 @@ button,select,input,textarea{touch-action:manipulation;}
       <div class="doclist" id="doclist"></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="cardEv" hidden>
       <h2>证据链（按轮次）</h2>
       <div class="rounds" id="evrounds"><div id="empty">—</div></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="cardLog" hidden>
       <h2>观测 JSONL <span class="n">每次检索一条 · 审计留痕</span></h2>
       <div id="jlog">—</div>
     </div>
@@ -414,6 +456,7 @@ try{ var raw=localStorage.getItem(KEY_STORE); if(raw){ CFG=JSON.parse(raw)||CFG;
 try{ var _mc=JSON.parse(localStorage.getItem("finjev_cfg_v1")||"null");
   if(_mc){ if(_mc.jevKey) CFG.jevKey=_mc.jevKey; if(_mc.jevModel) CFG.jevModel=_mc.jevModel; } }catch(e){}
 function cfgKey(){ return CFG.jevKey||"BUILTIN_JEV"; }
+function reveal(id){ var e=document.getElementById(id); if(e) e.removeAttribute("hidden"); }
 function toast(t){ var el=document.getElementById("toast"); el.textContent=t; el.classList.add("show"); clearTimeout(toast._h); toast._h=setTimeout(function(){ el.classList.remove("show"); },2600); }
 function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
 function fmt(x){ return (x==null)?"—":(Math.round(x*1000)/1000); }
@@ -525,7 +568,8 @@ function renderStats(){
    +"<span>加分项</span><b>逐字命中 +"+s.term_hit_bonus+" · 文档桥 +1.6</b>"
    +(s.vec?("<span>RAG 向量臂</span><b>"+esc(s.vec.engine_name||s.vec.engine)+" · 词表/维度 "+s.vec.vocab
        +" · 平均 "+s.vec.avg_dims+" 维 · 建索引 "+s.vec.build_ms+" ms</b>"
-     +(s.vec.note?("<span>向量臂说明</span><b style='color:var(--amber);font-weight:600'>"+esc(s.vec.note)+"</b>"):"")):"");
+     ):"");
+  if(s.vec&&s.vec.note) P("stats").innerHTML+='<span class="kvnote">向量臂说明：'+esc(s.vec.note)+'</span>';
   P("doclist").innerHTML=(s.docs||[]).map(function(d){
     return "<div><code>"+esc(d.doc_no)+"</code> 《"+esc(d.title)+"》 · "+esc(d.doc_type)
       +" · v"+esc(d.version)+" · 生效 "+esc(d.effective_from)+" · "+esc(d.owner)
@@ -555,6 +599,12 @@ function renderQChips(){
       +esc(q.qid)+" "+esc(q.q.length>22?q.q.slice(0,22)+"…":q.q)+'</button>';
   });
   P("qchips").innerHTML=h||'<span class="chip">题集为空</span>';
+  (function(){ var lg=P("chipsLegend"); if(!lg) return;
+    lg.innerHTML=[["","坐席常规题"],["sp","无答案·应拒答"],["bad","越权·应拦截"],["g","访客题"]].map(function(x){
+      var d=document.createElement("button"); d.className="chip "+x[0]; d.style.position="absolute"; d.style.visibility="hidden";
+      document.body.appendChild(d); var c=getComputedStyle(d).backgroundColor; d.remove();
+      return '<span><i style="background:'+c+'"></i>'+x[1]+'</span>'; }).join("")
+      +'<span class="more">题条可横向滚动，共 '+QUESTIONS.length+' 题</span>'; })();
 }
 function pickQ(i){
   var q=QUESTIONS[i]; if(!q) return;
@@ -1130,11 +1180,13 @@ function renderResult(res){
   }
   h+=answerHtml(res);
   P("rep").innerHTML=h;
+  reveal("cardRep");
   P("demoFlag").className="demo-flag"+(res.demo?" show":"");
   P("genFlag").className="demo-flag"+((res.gen&&!res.gen.ok)?" show":"");
   return v;
 }
 function renderRounds(res){
+  reveal("cardEv");
   /* 注意：id 用 evrounds —— "rounds" 是右栏「扩展轮数」滑块的 id，重名会让面板永远画不上去 */
   if(!res.rounds.length){ P("evrounds").innerHTML='<div id="empty">—</div>'; return; }
   var h="";
@@ -1170,6 +1222,7 @@ function emitLog(res){
       len:res.gen.text?String(res.gen.text).length:0,err:res.gen.err||null}:null,
     gen_points:gj?{n:gj.n,hit:gj.hit,calls:gj.calls,ms:gj.ms,err:gj.err||null}:null,
     glm_calls:res.glm_calls||0,sup_calls:res.sup_calls||0};
+  reveal("cardLog");
   var el=P("jlog");
   el.textContent=(el.textContent&&el.textContent!=="—")?(JSON.stringify(j)+"\n"+el.textContent):JSON.stringify(j);
 }
@@ -1425,6 +1478,33 @@ function msr(x){ return x==null?"—":(Math.round(x*10)/10)+"ms"; }
 var ARM_DEFS=[["bm25","纯 BM25<br><span style='font-weight:400;color:var(--ink-3)'>词法单轮</span>"],
   ["rag","RAG 向量<br><span style='font-weight:400;color:var(--ink-3)'>余弦单轮</span>"],
   ["sag2","SAG2<br><span style='font-weight:400;color:var(--ink-3)'>多跳 + Jev 证据</span>"]];
+
+function renderHero(){
+  var el=P("arms"); if(!el) return;
+  var M={}; ARM_DEFS.forEach(function(o){ M[o[0]]=metrics(armRows(o[0])); });
+  var pts=ARM_DEFS.map(function(o){ var m=M[o[0]]; return (m&&m.ptTot)?(m.ptHit/m.ptTot):null; });
+  var best=null; pts.forEach(function(v){ if(v!=null&&(best==null||v>best)) best=v; });
+  var nBest=pts.filter(function(v){ return v!=null&&v===best; }).length;
+  var anyLive=ARM_DEFS.some(function(o){ return M[o[0]]; });
+  el.innerHTML=ARM_DEFS.map(function(o,i){
+    var m=M[o[0]];
+    if(!m) return '<div class="arm" data-arm="'+o[0]+'"><div class="an"><i></i>'+o[1]+'</div>'
+      +'<div class="big" style="color:rgba(255,255,255,.22)">—<small>要点支撑率</small></div>'
+      +'<div class="idle">还没跑。'+(o[0]==="sag2"?"逐题真调 Jev 判证据。":"检索层本地毫秒级。")+'</div></div>';
+    var lead=(pts[i]!=null&&best!=null&&pts[i]===best&&nBest===1);
+    var big,unit,sub;
+    if(m.ptTot){ big=pct(m.ptHit/m.ptTot); unit="要点支撑率"; sub="支撑 "+m.ptHit+"/"+m.ptTot; }
+    else if(m.recall!=null){ big=pct(m.recall); unit="Recall@k"; sub="支撑层未跑"; }
+    else { big="—"; unit=""; sub="已跑 "+m.n+" 题"; }
+    return '<div class="arm'+(lead?" lead":"")+'" data-arm="'+o[0]+'">'
+      +(lead?'<span class="tag">领先</span>':'')
+      +'<div class="an"><i></i>'+o[1]+'</div>'
+      +'<div class="big">'+big+(unit?'<small>'+unit+'</small>':'')+'</div>'
+      +'<div class="sub2">'+sub+' · 检索 '+msr(m.sms)+' · Jev '+m.jev+' 次 · '+m.n+' 题</div></div>';
+  }).join("");
+  var cta=P("heroCta"); if(cta) cta.style.display=anyLive?"none":"flex";
+}
+renderHero();
 function renderCmp(){
   var M={}; ARM_DEFS.forEach(function(o){ M[o[0]]=metrics(armRows(o[0])); });
   var live=ARM_DEFS.filter(function(o){ return M[o[0]]; });
@@ -1558,7 +1638,7 @@ async function runArm(arm){
         setSt("glm",STATS.glm+(pr2.glm_calls||0));
         setSt("n",STATS.n+1);
         emitLog(pr2);
-        renderCmp();
+        renderCmp(); renderHero();
       }
       pr.querySelector("i").style.transform="scaleX(1)";
       var mx=metrics(ARMS[arm]);
@@ -1581,14 +1661,14 @@ async function runArm(arm){
         setSt("glm",STATS.glm+(res.glm_calls||0));
         setSt("pass",STATS.pass+res.pass_judged);
         emitLog(res);
-        renderCmp();
+        renderCmp(); renderHero();
       }
       pr.querySelector("i").style.transform="scaleX(1)";
       var smx=metrics(ARMS.sag2);
       if(smx) toast("SAG2 臂完成："+smx.n+" 题 · Jev "+smx.jev+" 次（证据）+"+smx.supJev+" 次（答案层）· 端到端 "+smx.ms+"ms"
         +(smx.bad?(" · 失败 "+smx.bad+" 题（不计入指标）"):""));
     }
-    renderCmp();
+    renderCmp(); renderHero();
   }catch(e){
     toast("评测异常："+String(e).slice(0,80));
   }finally{
@@ -1611,6 +1691,8 @@ function clearAll(){
   P("evrounds").innerHTML='<div id="empty">—</div>';
   P("cmp").innerHTML='<div id="empty">尚未评测 —— BM25 / RAG 两臂不调 Jev（检索层）秒出，SAG2 臂逐题真实调 Jev（15 题 × ≤2 轮）。开了「答案要点支撑」后三臂都再各调一次 Jev 判要点。</div>';
   P("jlog").textContent="—";
+  ["cardRep","cardEv","cardLog"].forEach(function(id){ var e=P(id); if(e) e.setAttribute("hidden",""); });
+  renderHero();
   P("demoFlag").className="demo-flag";
   P("genFlag").className="demo-flag";
   toast("会话已清空（含对照结果）");
