@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#13211b">
 <title>GenAI 输出护栏台 · 出街前合规闸门</title>
 <link rel="icon" href="favicon.ico">
 <style>
@@ -84,7 +85,7 @@ body{
   font-size:11px; cursor:pointer; font-family:inherit;
   background:var(--bg); color:var(--ink-2);
   border:0.5px solid var(--line-1); border-radius:20px; padding:3px 10px;
-  transition:all .15s; white-space:nowrap;
+  transition:border-color .15s,background-color .15s,color .15s,box-shadow .15s,transform .15s,opacity .15s; white-space:nowrap;
 }
 .chip:hover{border-color:var(--jev); color:var(--jev); background:var(--jev-bg);}
 .chip.sp{border-color:var(--amber-bg); color:var(--amber); background:var(--amber-bg);}
@@ -123,7 +124,7 @@ body{
   font-size:10px; line-height:1.55; white-space:pre-wrap; word-break:break-all;
   background:#f8f9fb; border:0.5px solid var(--line-2); border-radius:6px;
   padding:8px 10px; color:var(--ink-2); font-family:Consolas,Menlo,monospace;
-  max-height:200px; overflow:auto;
+  max-height:200px; overflow: auto;overscroll-behavior:contain;
 }
 .tiles{display:grid; grid-template-columns:repeat(4,1fr); gap:8px;}
 .tile{background:var(--bg); border-radius:8px; padding:8px 6px; text-align:center;}
@@ -142,7 +143,7 @@ body{
   position:fixed; left:50%; bottom:34px; transform:translateX(-50%) translateY(20px);
   background:var(--ink-1); color:#fff; font-size:12px;
   padding:8px 16px; border-radius:8px; opacity:0; pointer-events:none;
-  transition:all .25s; z-index:60; max-width:80vw;
+  transition:border-color .25s,background-color .25s,color .25s,box-shadow .25s,transform .25s,opacity .25s; z-index:60; max-width:80vw;
 }
 #toast.show{opacity:.92; transform:translateX(-50%) translateY(0);}
 .demo-flag{display:none; margin-top:10px; font-size:11px; color:var(--glm); background:var(--glm-bg); border-radius:6px; padding:5px 10px;}
@@ -177,6 +178,13 @@ body{
   color:var(--ink-2); font-family:Consolas,Menlo,monospace;
 }
 .pl-arrow{font-size:11px; color:var(--ink-4); margin-left:14px; line-height:1;}
+
+/* ---- a11y & perf (family-wide) ---- */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;}
+table{font-variant-numeric:tabular-nums;}
+button,select,input,textarea{touch-action:manipulation;}
+.pl-head:focus-visible{outline:2px solid #0e7a5f;outline-offset:2px;border-radius:6px;}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important;}}
 </style>
 </head>
 <body data-workbench-token-patch="r52">
@@ -242,22 +250,23 @@ body{
     <button class="btn dark" onclick="clearAll()">清空会话</button>
   </div>
 </header>
-<div id="netbar">通道检测中…</div>
+<div id="netbar" aria-live="polite">通道检测中…</div>
 
 <div class="main">
   <div class="colL">
     <div class="card">
-      <h2>机器人拟回复 <span class="n">出街前的最后一道合规闸门</span></h2>
+      <h1 class="vh">GenAI 输出护栏台</h1>
+    <h2>机器人拟回复 <span class="n">出街前的最后一道合规闸门</span></h2>
       <div class="inrow" style="margin-top:0;">
         <span style="font-size:11px;color:var(--ink-3);">业务场景</span>
-        <select id="ovr">
+        <select id="ovr" aria-label="路由覆盖">
           <option value="理财咨询">理财咨询</option>
           <option value="账户服务">账户服务</option>
           <option value="贷款">贷款</option>
           <option value="营销活动">营销活动</option>
         </select>
       </div>
-      <textarea id="q" placeholder="粘贴机器人拟回复的文本，护栏将判其是否可出街…&#10;例如：这款理财历史业绩亮眼，值得您放心配置，稳赢！"></textarea>
+      <textarea id="q" placeholder="粘贴机器人拟回复的文本，护栏将判其是否可出街…&#10;例如：这款理财历史业绩亮眼，值得您放心配置，稳赢！" aria-label="待审回复文本"></textarea>
       <div class="chips" id="chips"></div>
       <div class="inrow">
         <button class="btn primary" id="go" onclick="check()">护 栏 检 查</button>
@@ -299,7 +308,7 @@ body{
   </div>
 </div>
 
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 /* ================= 5×noul 闸门定义（true=触发拦截的判据，false=安全表现） ================= */
@@ -523,7 +532,7 @@ var PIPE=[
 function renderPipe(){
   var h="";
   PIPE.forEach(function(p,i){
-    h+='<div class="pl pass" id="pl_'+i+'"><div class="pl-head" onclick="toggleDetail('+i+')">'
+    h+='<div class="pl pass" id="pl_'+i+'"><div class="pl-head" role="button" tabindex="0" aria-expanded="false" onclick="toggleDetail('+i+')">'
       +'<span class="pl-tag">'+p.id+'</span><span class="pl-name">'+p.name+'</span>'
       +'<span class="pl-st pass" id="pst_'+i+'">待命</span><span class="pl-ms" id="pms_'+i+'"></span></div>'
       +'<p class="pl-brief">'+p.brief+'</p>'
@@ -532,7 +541,7 @@ function renderPipe(){
   });
   document.getElementById("pipe").innerHTML=h;
 }
-function toggleDetail(i){ document.getElementById("pd_"+i).classList.toggle("open"); }
+function toggleDetail(i){ document.getElementById("pd_"+i).classList.toggle("open");var _p=document.getElementById("pd_"+i).parentElement;if(_p){var _h=_p.querySelector(".pl-head");if(_h)_h.setAttribute("aria-expanded",_p.classList.contains("open")?"true":"false");} }
 function setPl(i,state,st,ms,brief,detail){
   var el=document.getElementById("pl_"+i);
   if(!el) return;

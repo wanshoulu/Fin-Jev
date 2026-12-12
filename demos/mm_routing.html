@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#13211b">
 <title>多模态截图路由测试台 · Fin-Jev</title>
 <link rel="icon" href="favicon.ico">
 <style>
@@ -79,7 +80,7 @@ body{
   font-family:inherit; font-size:11px; cursor:pointer; white-space:nowrap;
   background:var(--bg); color:var(--ink-2);
   border:0.5px solid var(--line-1); border-radius:20px; padding:3px 10px;
-  transition:all .15s;
+  transition:border-color .15s,background-color .15s,color .15s,box-shadow .15s,transform .15s,opacity .15s;
 }
 .chip:hover{border-color:var(--d3); color:var(--d3); background:var(--d3-bg);}
 .chip.on{background:var(--d3-bg); border-color:var(--d3); color:var(--d3); font-weight:600;}
@@ -134,7 +135,7 @@ body{
 .pl-detail pre{
   font-size:10px; line-height:1.5; white-space:pre-wrap; word-break:break-all;
   background:#f8f9fb; border:0.5px solid var(--line-2); border-radius:6px; padding:8px 10px;
-  color:var(--ink-2); font-family:Consolas,Menlo,monospace; max-height:280px; overflow:auto;
+  color:var(--ink-2); font-family:Consolas,Menlo,monospace; max-height:280px; overflow: auto;overscroll-behavior:contain;
 }
 .pl-arrow{font-size:11px; color:var(--ink-4); margin:4px 0 4px 14px; line-height:1;}
 /* ---- 裁决 ---- */
@@ -202,14 +203,14 @@ body{
 #jlog{
   font-family:Consolas,Menlo,monospace; font-size:10px; line-height:1.55; color:var(--ink-2);
   background:#f8f9fb; border:0.5px solid var(--line-2); border-radius:6px;
-  padding:8px 10px; max-height:220px; overflow:auto; white-space:pre-wrap; word-break:break-all;
+  padding:8px 10px; max-height:220px; overflow: auto;overscroll-behavior:contain; white-space:pre-wrap; word-break:break-all;
 }
 .empty{font-size:12px; color:var(--ink-4);}
 #toast{
   position:fixed; left:50%; bottom:26px; transform:translate(-50%,16px);
   background:var(--ink-1); color:#fff; font-size:12px;
   padding:8px 18px; border-radius:8px; opacity:0; pointer-events:none;
-  transition:all .2s; z-index:50; max-width:80vw;
+  transition:border-color .2s,background-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s; z-index:50; max-width:80vw;
 }
 #toast.show{opacity:1; transform:translate(-50%,0);}
 /* ---- 连续导航 ---- */
@@ -243,6 +244,13 @@ body{
 .task-div .st{font-weight:400; margin-left:auto; color:var(--ink-3);}
 .task-div.run{color:var(--jev);} .task-div.ok .st{color:var(--jev);} .task-div.bad{color:var(--ink-2); background:var(--red-bg);} .task-div.bad .st{color:var(--red);}
 @media (max-width:1080px){ .main{grid-template-columns:1fr;} .phone{margin-left:0;} }
+
+/* ---- a11y & perf (family-wide) ---- */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;}
+table{font-variant-numeric:tabular-nums;}
+button,select,input,textarea{touch-action:manipulation;}
+.pl-head:focus-visible{outline:2px solid #0e7a5f;outline-offset:2px;border-radius:6px;}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important;}}
 </style>
 </head>
 <body data-workbench-token-patch="r52">
@@ -303,7 +311,7 @@ body{
     <button class="btn dark" onclick="resetAll()">清空</button>
   </div>
 </header>
-<div id="netbar">通道检测中…</div>
+<div id="netbar" aria-live="polite">通道检测中…</div>
 
 <div class="main">
   <div class="colL">
@@ -312,7 +320,8 @@ body{
       <span class="tip">连续导航：一句话 → 模型决策循环（GLM 选元素/填参 · d3 视觉证据）直到办成 · 单步判定：一张截图 → 三题路由裁决</span>
     </div>
     <div class="card" id="shotCard">
-      <h2>截图接入 <span class="n">选择内置 mock 截图或上传本机 App 截图 · 点击「开始路由」</span></h2>
+      <h1 class="vh">多模态截图路由台</h1>
+    <h2>截图接入 <span class="n">选择内置 mock 截图或上传本机 App 截图 · 点击「开始路由」</span></h2>
       <div class="chips" id="chips"></div>
       <div class="shot-area">
         <div class="phone">
@@ -396,7 +405,7 @@ body{
   </div>
 </div>
 
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 /* ================= 页面注册表（与 page_registry.json 同源，供档案对照与本地基线） ================= */
@@ -518,7 +527,7 @@ var PIPE=[
 function renderPipe(){
   var h="";
   PIPE.forEach(function(p,i){
-    h+='<div class="pl pass" id="pl_'+i+'"><div class="pl-head" onclick="toggleDetail('+i+')">'
+    h+='<div class="pl pass" id="pl_'+i+'"><div class="pl-head" role="button" tabindex="0" aria-expanded="false" onclick="toggleDetail('+i+')">'
       +'<span class="pl-tag">'+p.id+'</span><span class="pl-name">'+p.name+'</span>'
       +'<span class="pl-st pass" id="pst_'+i+'">待命</span><span class="pl-ms" id="pms_'+i+'"></span></div>'
       +'<p class="pl-brief" id="pb_'+i+'">'+p.brief+'</p>'
@@ -527,7 +536,7 @@ function renderPipe(){
   });
   document.getElementById("pipe").innerHTML=h;
 }
-function toggleDetail(i){ document.getElementById("pd_"+i).classList.toggle("open"); }
+function toggleDetail(i){ var _d=document.getElementById("pd_"+i); _d.classList.toggle("open");var _h=_d.parentElement.querySelector(".pl-head");if(_h)_h.setAttribute("aria-expanded",_d.classList.contains("open")?"true":"false"); }
 function setPl(i,state,st,ms,brief,detail){
   var el=document.getElementById("pl_"+i); if(!el) return;
   el.className="pl "+state;

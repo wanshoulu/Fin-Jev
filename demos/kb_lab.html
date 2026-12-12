@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#13211b">
 <title>知识输入对比实验室 · Jev vs LLM（金融场景）</title>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
 <style>
@@ -54,7 +55,7 @@ body { font-family:"PingFang SC","Microsoft YaHei",sans-serif; background:var(--
 .msg select, .msg textarea { width:100%; margin-top:6px; padding:7px 9px; border:1px solid var(--line-1); border-radius:6px; font-size:13px; font-family:inherit; }
 .msg select:focus, .msg textarea:focus { border-color:var(--jev); outline:none; }
 .msg textarea { resize:vertical; min-height:54px; }
-.kbbox { display:none; background:#fffbf2; border:1px solid #eedcb8; border-radius:8px; padding:10px 12px; font-size:12px; color:#633806; margin-bottom:10px; white-space:pre-wrap; line-height:1.55; max-height:150px; overflow:auto; }
+.kbbox { display:none; background:#fffbf2; border:1px solid #eedcb8; border-radius:8px; padding:10px 12px; font-size:12px; color:#633806; margin-bottom:10px; white-space:pre-wrap; line-height:1.55; max-height:150px; overflow: auto;overscroll-behavior:contain; }
 .kbbox.show { display:block; }
 .kbbox b { font-size:12px; }
 .pbar { display:flex; align-items:center; margin:5px 0; font-size:12px; }
@@ -81,6 +82,13 @@ table.dt th { background:#f7f8fa; font-weight:600; white-space:nowrap; }
 .api-note.show { display:block; }
 input.key { width:100%; padding:8px 10px; border:1px solid var(--line-1); border-radius:6px; font-size:12px; margin-top:6px; }
 input.key:focus { border-color:var(--jev); outline:none; }
+
+/* ---- a11y & perf (family-wide) ---- */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;}
+table{font-variant-numeric:tabular-nums;}
+button,select,input,textarea{touch-action:manipulation;}
+.pl-head:focus-visible{outline:2px solid #0e7a5f;outline-offset:2px;border-radius:6px;}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important;}}
 </style>
 </head>
 <body>
@@ -92,9 +100,10 @@ input.key:focus { border-color:var(--jev); outline:none; }
 </header>
 <div class="wrap">
   <div class="card">
+    <h1 class="vh">知识库实验台</h1>
     <h2>连接配置</h2>
     <div class="api-note" id="apiNote"></div>
-    <label style="font-size:12px;color:#646a73;">博查 API Key（可选；经服务器代理访问时留空自动走服务器内置 Key，file:// 本地打开则需填写）</label>
+    <label style="font-size:12px;color:#646a73;" for="apiKey">博查 API Key（可选；经服务器代理访问时留空自动走服务器内置 Key，file:// 本地打开则需填写）</label>
     <input class="key" id="apiKey" placeholder="sk-...">
     <div class="note">LLM 对照数据当前为基线演示值（GLM-Flash 结构化输出，同题实测可达 90-100%）。接入真实 LLM API 只需替换 callLLM() 函数。</div>
   </div>
@@ -105,7 +114,7 @@ input.key:focus { border-color:var(--jev); outline:none; }
     <label class="kb-toggle on" id="kbToggle"><span class="sw"></span><span id="kbLabel">注入业务知识（规则 + few-shot 示例 + 判定细则）</span></label>
     <div class="msg">
       <div class="who" id="inputLabel" style="font-size:12px;color:#646a73;">输入状态</div>
-      <textarea id="userInput"></textarea>
+      <textarea id="userInput" aria-label="实验输入"></textarea>
     </div>
     <button class="run" id="runBtn" onclick="runOnce()">运行对比</button>
     <div class="spin" id="spin">正在调用模型…</div>
@@ -127,7 +136,7 @@ input.key:focus { border-color:var(--jev); outline:none; }
     <div class="desc" style="font-size:12.5px;color:#646a73;margin-bottom:10px;">基于社区调研（Arcturus Labs 401次实验 / dev.to waif 项目 / BANKING77 基准）重构问法后的对照实验。核心发现：choice 通道概率坍缩不可用，noul 是非判断是 bocha-jev-v1 唯一可靠的决策形态。</div>
     <div id="evoChart" style="width:100%;height:300px;"></div>
     <table class="dt">
-      <tr><th>方案</th><th>问法设计</th><th>准确率</th><th>延迟</th><th>判定</th></tr>
+      <tr><th scope="col">方案</th><th scope="col">问法设计</th><th scope="col">准确率</th><th scope="col">延迟</th><th scope="col">判定</th></tr>
       <tr><td>① 平铺 Choice（原始）</td><td>一个问题 5 个选项，模型一次选出</td><td class="badc">20-27%</td><td>6ms</td><td class="badc">✗ 概率坍缩，接近随机</td></tr>
       <tr><td>② 层级拆问（社区方案A）</td><td>先问大类(money/service)，再问子类</td><td class="badc">0/12</td><td>210ms</td><td class="badc">✗ bocha-jev-v1 的 choice 连二选一都不可靠</td></tr>
       <tr><td>③ 纯 noul 化（最终方案）</td><td>5 个独立是非题并行：「这条消息是想转账吗？」…取最高</td><td class="okc">10/12 = 83%</td><td>127ms</td><td class="okc">✓ 概率区分度好（正确类 0.82-0.94）</td></tr>
@@ -146,7 +155,7 @@ input.key:focus { border-color:var(--jev); outline:none; }
   <div class="card">
     <h2>实验结论框架（跑完自动对照）</h2>
     <table class="dt">
-      <tr><th>知识输入形态</th><th>Jev（决策模型，state 注入）</th><th>LLM（结构化输出，prompt 注入）</th></tr>
+      <tr><th scope="col">知识输入形态</th><th scope="col">Jev（决策模型，state 注入）</th><th scope="col">LLM（结构化输出，prompt 注入）</th></tr>
       <tr><td>无知识（裸输入）</td><td class="badc">≈随机（实测20-27%）</td><td>尚可（靠通用语义，约70-85%）</td></tr>
       <tr><td>规则+few-shot 注入</td><td class="badc">实测无提升（20%），置信度虚高</td><td class="okc">显著提升（90-100%），理由可审计</td></tr>
       <tr><td>结论</td><td>state 知识通道对中文业务规则不吸收，当前版本不具备知识条件反射能力</td><td class="okc">知识输入是 LLM 的主场——你的判断"没有知识不可能高精度"在 LLM 上完全成立</td></tr>
@@ -465,6 +474,16 @@ function runBatch() {
 }
 
 renderAll();
+</script>
+
+<script>
+document.querySelectorAll('.kb-toggle').forEach(function(el){
+  el.setAttribute('role','switch'); el.setAttribute('tabindex','0');
+  var sync=function(){el.setAttribute('aria-checked',el.classList.contains('on')?'true':'false');};
+  sync();
+  el.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click();}});
+  el.addEventListener('click',function(){setTimeout(sync,0);});
+});
 </script>
 </body>
 </html>

@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#13211b">
 <title>对话式双引擎测试台 · Jev noul 阵列 vs Qwen3.7-Flash</title>
 <link rel="icon" href="favicon.ico">
 <style>
@@ -101,7 +102,7 @@ body{
 }
 .chat-hd .live i { width:7px; height:7px; border-radius:50%; background:#18a877; display:inline-block;
   box-shadow:0 0 0 3px rgba(24,168,119,.15); }
-.msgs { flex:1; overflow-y:auto; padding:18px 18px 8px; }
+.msgs { flex:1; overflow-y: auto;overscroll-behavior:contain; padding:18px 18px 8px; }
 .empty { text-align:center; color:var(--ink-4); font-size:12.5px; margin-top:150px; line-height:2.1; }
 .empty .big { font-size:34px; display:block; margin-bottom:10px; opacity:.55; }
 .bub-u { display:flex; justify-content:flex-end; margin:12px 0 6px; }
@@ -171,7 +172,7 @@ body{
           letter-spacing:.3px; }
 .auxrow { display:flex; gap:8px; }
 .auxc { flex:1; border:0.5px solid var(--line-1); border-radius:10px; padding:7px 9px;
-        background:#fafbfd; text-align:center; transition:all .2s; }
+        background:#fafbfd; text-align:center; transition:border-color .2s,background-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s; }
 .auxc.hit { border-color:currentColor; background:#fff; box-shadow:var(--shadow-1); }
 .auxc .auxn { font-size:11px; font-weight:700; }
 .auxc .auxq { font-size:10px; color:var(--ink-3); margin-top:1px; }
@@ -247,7 +248,7 @@ body{
 .fnode{
   display:flex; align-items:center; gap:9px; padding:8px 10px 8px 4px;
   border:1px solid transparent; border-radius:12px; background:transparent;
-  font-size:12.5px; color:var(--ink-3); transition:all .2s; cursor:pointer; user-select:none;
+  font-size:12.5px; color:var(--ink-3); transition:border-color .2s,background-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s; cursor:pointer; user-select:none;
   position:relative;
 }
 .fnode:hover{ background:#f6f7f9; }
@@ -259,7 +260,7 @@ body{
   background:#eef0f4; color:var(--ink-3);
   font-size:12px; font-weight:700; font-variant-numeric:tabular-nums;
   box-shadow:0 0 0 4px var(--card), inset 0 0 0 1px rgba(22,26,34,.05);
-  transition:all .2s;
+  transition:border-color .2s,background-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;
   position:relative; z-index:1;
 }
 /* 状态：执行中 */
@@ -294,7 +295,7 @@ body{
   display:none; margin:2px 0 10px 39px; padding:9px 12px;
   background:#fafbfd; border:0.5px solid var(--line-1); border-radius:10px;
   font-size:11px; line-height:1.65; color:var(--ink-2);
-  max-height:300px; overflow:auto;
+  max-height:300px; overflow: auto;overscroll-behavior:contain;
   box-shadow:inset 0 1px 3px rgba(22,26,34,.03);
 }
 .pdetail.open{ display:block; animation:slideIn .18s ease; }
@@ -318,7 +319,7 @@ body{
 .qmode{
   font-size:11.5px; color:var(--ink-3); background:#f6f7f9;
   border:0.5px solid var(--line-1); border-radius:10px; padding:7px 12px;
-  margin-bottom:2px; transition:all .2s;
+  margin-bottom:2px; transition:border-color .2s,background-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s;
   display:flex; align-items:center; gap:7px;
 }
 .qmode.direct{ color:#0a5c48; background:var(--jev-bg); border-color:#c8e8dc; }
@@ -326,7 +327,7 @@ body{
 /* ---- 知识图谱与召回面板 ---- */
 .graph-hint{ font-size:10.5px; color:var(--ink-4); line-height:1.6; margin-bottom:8px; }
 .graph-hint b{ color:var(--jev); }
-.gdomain{ margin-bottom:6px; border:0.5px solid var(--line-1); border-radius:10px; overflow:hidden; transition:all .25s; background:#fff; }
+.gdomain{ margin-bottom:6px; border:0.5px solid var(--line-1); border-radius:10px; overflow:hidden; transition:border-color .25s,background-color .25s,color .25s,box-shadow .25s,transform .25s,opacity .25s; background:#fff; }
 .gdomain.hit{ border-color:#bfe4d6; box-shadow:inset 3px 0 0 var(--jev), var(--shadow-1); }
 .gd-head{ display:flex; align-items:center; gap:7px; padding:6px 10px; cursor:pointer; background:#fafbfd; }
 .gdomain.hit .gd-head{ background:#ecf8f2; }
@@ -364,12 +365,12 @@ body{
 .panel h3 .st {
   font-size:10.5px; color:var(--ink-4); font-weight:500;
   background:#f4f5f8; border-radius:99px; padding:2.5px 10px; line-height:1.6;
-  transition:all .2s; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:60%;
+  transition:border-color .2s,background-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:60%;
 }
 .tabbar { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:9px; }
 .tab{
   font-size:11px; padding:4.5px 11px; border-radius:8px; background:#f2f3f5;
-  color:var(--ink-3); cursor:pointer; transition:all .15s; font-weight:500;
+  color:var(--ink-3); cursor:pointer; transition:border-color .15s,background-color .15s,color .15s,box-shadow .15s,transform .15s,opacity .15s; font-weight:500;
 }
 .tab:hover { color:var(--ink-1); }
 .tab.on { background:var(--ink-1); color:#fff; }
@@ -378,7 +379,7 @@ body{
 /* 流水线阶段详情内的原始报文块 */
 .tracelog{
   background:#fff; border:0.5px solid var(--line-1); border-radius:6px;
-  padding:6px 8px; max-height:150px; overflow:auto;
+  padding:6px 8px; max-height:150px; overflow: auto;overscroll-behavior:contain;
   font-family:"Cascadia Code",Consolas,monospace;
   font-size:10px; line-height:1.5; color:var(--ink-2);
   white-space:pre-wrap; word-break:break-all;
@@ -387,11 +388,11 @@ body{
   background:#fafbfd; border:0.5px solid var(--line-2); border-radius:10px;
   padding:10px 12px; font-family:"Cascadia Code",Consolas,monospace;
   font-size:10.5px; color:var(--ink-2); white-space:pre-wrap; word-break:break-all;
-  max-height:150px; overflow:auto; line-height:1.55;
+  max-height:150px; overflow: auto;overscroll-behavior:contain; line-height:1.55;
 }
 .raw.trace { max-height:420px; font-size:11px; }
 .stat { display:grid; grid-template-columns:repeat(4,1fr); gap:9px; }
-.stat .tile { border-radius:12px; padding:11px 6px 9px; text-align:center; background:#fafbfd; border:0.5px solid var(--line-1); transition:all .2s; }
+.stat .tile { border-radius:12px; padding:11px 6px 9px; text-align:center; background:#fafbfd; border:0.5px solid var(--line-1); transition:border-color .2s,background-color .2s,color .2s,box-shadow .2s,transform .2s,opacity .2s; }
 .stat .tile:hover{ transform:translateY(-1px); box-shadow:var(--shadow-1); }
 .stat .sv { font-size:19px; font-weight:700; font-variant-numeric:tabular-nums; color:var(--ink-1); line-height:1.2; }
 .stat .sl { font-size:10px; color:var(--ink-4); margin-top:3px; }
@@ -418,6 +419,13 @@ body{
   box-shadow:0 6px 20px rgba(20,24,33,.25);
 }
 .toast.show { opacity:1; }
+
+/* ---- a11y & perf (family-wide) ---- */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;}
+table{font-variant-numeric:tabular-nums;}
+button,select,input,textarea{touch-action:manipulation;}
+.pl-head:focus-visible{outline:2px solid #0e7a5f;outline-offset:2px;border-radius:6px;}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important;}}
 </style>
 </head>
 <body data-workbench-token-patch="r52">
@@ -484,7 +492,7 @@ body{
   </div>
 </header>
 <div class="stage">
-  <div class="netbar wait" id="netbar">正在探测 Jev 通道…</div>
+  <div class="netbar wait" id="netbar" aria-live="polite">正在探测 Jev 通道…</div>
 
   <div class="main">
     <div class="chat">
@@ -502,7 +510,8 @@ body{
 
     <div class="side">
       <div class="panel">
-        <h3>Jev 流水线 <span class="st" id="pipe_status">待命 · 点击阶段展开详情</span></h3>
+        <h1 class="vh">意图识别测试台</h1>
+    <h3>Jev 流水线 <span class="st" id="pipe_status">待命 · 点击阶段展开详情</span></h3>
         <div id="pipe" class="pipe">
           <svg width="0" height="0" style="position:absolute"><defs><marker id="farr" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0.8 L7,4 L0,7.2 z" fill="#a8aeba"/></marker></defs></svg>
           <div class="fstage">
@@ -559,7 +568,7 @@ body{
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 /* ================= 配置与常量 ================= */
@@ -1334,7 +1343,7 @@ function fmtVecDetail(d){
   d.results.forEach(function(r, i){
     h += '<div class="pblock">' +
       '<div class="krow"><span class="kk">#' + (i+1) + ' score ' + r.score.toFixed(3) + '</span><span class="kv" style="color:var(--ink-4)">' + esc(r.source) + '</span></div>' +
-      '<div class="kv" style="white-space:pre-wrap;max-height:64px;overflow:auto;background:#fff;border:0.5px solid var(--line-1);border-radius:6px;padding:5px 7px">' + esc(r.content.slice(0, 260)) + (r.content.length > 260 ? "…" : "") + '</div>' +
+      '<div class="kv" style="white-space:pre-wrap;max-height:64px;overflow: auto;overscroll-behavior:contain;background:#fff;border:0.5px solid var(--line-1);border-radius:6px;padding:5px 7px">' + esc(r.content.slice(0, 260)) + (r.content.length > 260 ? "…" : "") + '</div>' +
       '</div>';
   });
   h += '<div class="hint" style="margin-top:4px">这是 Qwen 专属知识库（OntoMind 向量库，238 条真实业务语料），与 Jev 的判据题阵列是两套完全不同的知识。召回片段喂给 Qwen 细判作语义证据；命中的域顺带当 Jev 的选题信号（少打几题、更快），不直接决定路由。</div>';
@@ -1373,9 +1382,9 @@ function fmtGlmDetail(d){
     h += '</div>';
   }
   h += '<div class="sect">输入（system prompt 判据定义引用与 Jev 同一套 ct）</div>' +
-    '<div class="kv" style="white-space:pre-wrap;background:#fff;border:0.5px solid var(--line-1);border-radius:6px;padding:6px 8px;max-height:110px;overflow:auto">' + esc(d.req) + '</div>' +
+    '<div class="kv" style="white-space:pre-wrap;background:#fff;border:0.5px solid var(--line-1);border-radius:6px;padding:6px 8px;max-height:110px;overflow: auto;overscroll-behavior:contain">' + esc(d.req) + '</div>' +
     '<div class="sect" style="margin-top:6px">输出（' + esc(d.ms) + 'ms · ' + esc(d.via) + (d.degraded ? " · 已降级基线" : "") + '）</div>' +
-    '<div class="kv" style="white-space:pre-wrap;background:#fff;border:0.5px solid var(--line-1);border-radius:6px;padding:6px 8px;max-height:110px;overflow:auto">' + esc(d.resp) + '</div>' +
+    '<div class="kv" style="white-space:pre-wrap;background:#fff;border:0.5px solid var(--line-1);border-radius:6px;padding:6px 8px;max-height:110px;overflow: auto;overscroll-behavior:contain">' + esc(d.resp) + '</div>' +
     '<div class="krow" style="margin-top:4px"><span class="kk">判定</span><span class="kv">' + esc(d.topName) + '（' + esc(d.reason) + '）</span></div>';
   /* 本阶段原始报文（请求/响应原文，含候选集模式的完整 sysPrompt） */
   h += '<div class="sect" style="margin-top:8px">原始报文</div>' +

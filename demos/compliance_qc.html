@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#13211b">
 <title>坐席话术质检台 · 话术合规全量筛查</title>
 <link rel="icon" href="favicon.ico">
 <style>
@@ -79,7 +80,7 @@ body{
   font-size:11px; cursor:pointer; font-family:inherit;
   background:var(--bg); color:var(--ink-2);
   border:0.5px solid var(--line-1); border-radius:20px; padding:3px 10px;
-  transition:all .15s; white-space:nowrap;
+  transition:border-color .15s,background-color .15s,color .15s,box-shadow .15s,transform .15s,opacity .15s; white-space:nowrap;
 }
 .chip:hover{border-color:var(--jev); color:var(--jev); background:var(--jev-bg);}
 .chip.sp{border-color:var(--amber-bg); color:var(--amber); background:var(--amber-bg);}
@@ -120,7 +121,7 @@ body{
   font-size:10px; line-height:1.55; white-space:pre-wrap; word-break:break-all;
   background:#f8f9fb; border:0.5px solid var(--line-2); border-radius:6px;
   padding:8px 10px; color:var(--ink-2); font-family:Consolas,Menlo,monospace;
-  max-height:200px; overflow:auto;
+  max-height:200px; overflow: auto;overscroll-behavior:contain;
 }
 /* 统计 */
 .tiles{display:grid; grid-template-columns:repeat(4,1fr); gap:8px;}
@@ -141,7 +142,7 @@ body{
   position:fixed; left:50%; bottom:34px; transform:translateX(-50%) translateY(20px);
   background:var(--ink-1); color:#fff; font-size:12px;
   padding:8px 16px; border-radius:8px; opacity:0; pointer-events:none;
-  transition:all .25s; z-index:60; max-width:80vw;
+  transition:border-color .25s,background-color .25s,color .25s,box-shadow .25s,transform .25s,opacity .25s; z-index:60; max-width:80vw;
 }
 #toast.show{opacity:.92; transform:translateX(-50%) translateY(0);}
 .demo-flag{display:none; margin-top:10px; font-size:11px; color:var(--glm); background:var(--glm-bg); border-radius:6px; padding:5px 10px;}
@@ -176,6 +177,13 @@ body{
   color:var(--ink-2); font-family:Consolas,Menlo,monospace;
 }
 .pl-arrow{font-size:11px; color:var(--ink-4); margin-left:14px; line-height:1;}
+
+/* ---- a11y & perf (family-wide) ---- */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;}
+table{font-variant-numeric:tabular-nums;}
+button,select,input,textarea{touch-action:manipulation;}
+.pl-head:focus-visible{outline:2px solid #0e7a5f;outline-offset:2px;border-radius:6px;}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important;}}
 </style>
 </head>
 <body data-workbench-token-patch="r52">
@@ -241,13 +249,14 @@ body{
     <button class="btn dark" onclick="clearAll()">清空会话</button>
   </div>
 </header>
-<div id="netbar">通道检测中…</div>
+<div id="netbar" aria-live="polite">通道检测中…</div>
 
 <div class="main">
   <div class="colL">
     <div class="card">
-      <h2>坐席对话输入 <span class="n">粘贴多轮坐席对话，做一次全量合规筛查</span></h2>
-      <textarea id="q" placeholder="粘贴坐席对话（可含客户发言）…&#10;例如：坐席：这款产品历史业绩很好，基本稳赚不赔，您可以放心投入。"></textarea>
+      <h1 class="vh">坐席话术质检台</h1>
+    <h2>坐席对话输入 <span class="n">粘贴多轮坐席对话，做一次全量合规筛查</span></h2>
+      <textarea id="q" placeholder="粘贴坐席对话（可含客户发言）…&#10;例如：坐席：这款产品历史业绩很好，基本稳赚不赔，您可以放心投入。" aria-label="坐席对话"></textarea>
       <div class="chips" id="chips"></div>
       <div class="inrow">
         <button class="btn primary" id="go" onclick="qc()">执 行 质 检</button>
@@ -289,7 +298,7 @@ body{
   </div>
 </div>
 
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 /* ================= 探针定义（true=命中违规的具体判据，false=合规表现） ================= */
@@ -525,7 +534,7 @@ var PIPE=[
 function renderPipe(){
   var h="";
   PIPE.forEach(function(p,i){
-    h+='<div class="pl pass" id="pl_'+i+'"><div class="pl-head" onclick="toggleDetail('+i+')">'
+    h+='<div class="pl pass" id="pl_'+i+'"><div class="pl-head" role="button" tabindex="0" aria-expanded="false" onclick="toggleDetail('+i+')">'
       +'<span class="pl-tag">'+p.id+'</span><span class="pl-name">'+p.name+'</span>'
       +'<span class="pl-st pass" id="pst_'+i+'">待命</span><span class="pl-ms" id="pms_'+i+'"></span></div>'
       +'<p class="pl-brief">'+p.brief+'</p>'
@@ -534,7 +543,7 @@ function renderPipe(){
   });
   document.getElementById("pipe").innerHTML=h;
 }
-function toggleDetail(i){ document.getElementById("pd_"+i).classList.toggle("open"); }
+function toggleDetail(i){ var _d=document.getElementById("pd_"+i); _d.classList.toggle("open");var _h=_d.parentElement.querySelector(".pl-head");if(_h)_h.setAttribute("aria-expanded",_d.classList.contains("open")?"true":"false"); }
 function setPl(i,state,st,ms,brief,detail){
   var el=document.getElementById("pl_"+i);
   if(!el) return;

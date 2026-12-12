@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#13211b">
 <title>Jev vs LLM 金融场景对比 Demo</title>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
 <style>
@@ -86,6 +87,13 @@
   .arrow-flow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:10px 0; }
   .flow-node { background:var(--card); border:1px solid var(--line-1); border-radius:6px; padding:6px 12px; font-size:12px; }
   .flow-arrow { color:var(--ink-4); font-size:14px; }
+
+/* ---- a11y & perf (family-wide) ---- */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;}
+table{font-variant-numeric:tabular-nums;}
+button,select,input,textarea{touch-action:manipulation;}
+.pl-head:focus-visible{outline:2px solid #0e7a5f;outline-offset:2px;border-radius:6px;}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important;}}
 </style>
 </head>
 <body>
@@ -217,7 +225,7 @@
   <div class="card">
     <h2>总对比表</h2>
     <table class="cmp">
-      <tr><th>维度</th><th><span class="badge jev">Jev bocha-jev-v1</span></th><th><span class="badge llm">GLM-Flash 结构化输出</span></th></tr>
+      <tr><th scope="col">维度</th><th scope="col"><span class="badge jev">Jev bocha-jev-v1</span></th><th scope="col"><span class="badge llm">GLM-Flash 结构化输出</span></th></tr>
       <tr><td>意图识别准确率（15条）</td><td class="tag-fail">27%（近随机）</td><td class="tag-pass">100%</td></tr>
       <tr><td>反诈处置准确率（10条）</td><td class="tag-fail">70%，且对典型诈骗给出30%放行概率</td><td class="tag-pass">100%，误报0</td></tr>
       <tr><td>理财匹配（3组）</td><td class="tag-fail">1/3 排序翻转</td><td class="tag-pass">3/3</td></tr>
@@ -343,7 +351,7 @@ function renderTable(elId, data) {
   for (var i = 0; i < data.length; i++) {
     html += '<tr>';
     for (var j = 0; j < data[i].length; j++) {
-      if (i === 0) { html += '<th>' + data[i][j] + '</th>'; }
+      if (i === 0) { html += '<th scope="col">' + data[i][j] + '</th>'; }
       else {
         var cell = data[i][j];
         var style = '';

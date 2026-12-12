@@ -78,6 +78,13 @@ body{
 .toast.show{opacity:.95; transform:translateX(-50%) translateY(0);}
 .applyhint{font-size:12px; color:var(--jev); background:var(--jev-bg); border-radius:7px; padding:8px 14px; margin-bottom:16px;}
 .foot{font-size:11px; color:var(--ink-4); line-height:1.8; margin-top:6px;}
+
+/* ---- a11y & perf (family-wide) ---- */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;}
+table{font-variant-numeric:tabular-nums;}
+button,select,input,textarea{touch-action:manipulation;}
+.pl-head:focus-visible{outline:2px solid #0e7a5f;outline-offset:2px;border-radius:6px;}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important;}}
 </style>
 </head>
 <body data-workbench-token-patch="r52">
@@ -137,18 +144,19 @@ body{
     <span class="brand-name">模型配置中心<span class="sub">统一配置 Jev 决策模型 / GLM 对话模型 · 全部演示共享生效</span></span>
     <a href="javascript:void(0)" onclick="history.back()" style="margin-left:auto;font-size:12px;color:var(--jev);text-decoration:none;font-weight:600;padding:4px 12px;border:1px solid var(--jev);border-radius:999px;">← 返回</a>
   </div>
-  <div id="netbar">检测通道中…</div>
+  <div id="netbar" aria-live="polite">检测通道中…</div>
   <div class="applyhint">✔ 此处保存后，意图识别 / 语义路由 / 话术质检 / 输出护栏 / 工具风控等全部演示立即读取同一份配置（存于浏览器 localStorage，键 <code>finjev_cfg_v1</code>）。</div>
 
   <div class="card">
+    <h1 class="vh">模型与通道设置</h1>
     <h2><span class="mtag jev">Jev</span>决策模型（bocha-jev-v1 · 非生成式概率判定）</h2>
     <div class="lead">所有测试台的 noul/choice 判定请求均走此模型；每台 1 次请求并行 4~6 问。</div>
-    <div class="frow"><label>通道</label>
+    <div class="frow"><label for="cfg_jev_channel">通道</label>
       <select id="cfg_jev_channel" style="flex:1;min-width:220px;font-family:inherit;font-size:13px;border:1px solid var(--line-1);border-radius:8px;padding:8px 12px;background:#fff;color:var(--ink-1);" onchange="onChanChange()"></select>
     </div>
     <div class="note" id="chan_note"></div>
-    <div class="frow"><label>模型名</label><input id="cfg_jev_model" type="text" placeholder="bocha-jev-v1"></div>
-    <div class="frow"><label>API Key</label><input id="cfg_jev_key" type="password" placeholder="留空 = 走同源代理 BUILTIN_JEV 注入"></div>
+    <div class="frow"><label for="cfg_jev_model">模型名</label><input id="cfg_jev_model" type="text" placeholder="bocha-jev-v1"></div>
+    <div class="frow"><label for="cfg_jev_key">API Key</label><input id="cfg_jev_key" type="password" placeholder="留空 = 走同源代理 BUILTIN_JEV 注入"></div>
     <div class="note">同源访问（8787 / 服务器）时留空即可：代理用服务器本地 <code>jev_key.local.json</code> 注入真实 Key，前端永不落盘真实 Key。<br>file:// 直开时需填入官方 Key（open.bocha.cn 免费注册；仅存于浏览器 localStorage）。直连官方端点 <code>https://jev.bocha.cn/v1/systemone</code>。</div>
     <div class="actions">
       <button class="btn" onclick="probeJev()">连通自检</button>
@@ -159,8 +167,8 @@ body{
   <div class="card">
     <h2><span class="mtag glm">GLM</span>对话大模型（意图识别双引擎 · 结构化输出 · 兼容任意 OpenAI 风格端点）</h2>
     <div class="lead">意图识别测试台的 LLM 引擎走此模型（JSON 结构化分类）；同源代理端点 <code>/v1/glm</code>。</div>
-    <div class="frow"><label>模型名</label><input id="cfg_glm_model" type="text" placeholder="GLM-4.6"></div>
-    <div class="frow"><label>API Key</label><input id="cfg_glm_key" type="password" placeholder="留空 = 走同源代理 BUILTIN 注入"></div>
+    <div class="frow"><label for="cfg_glm_model">模型名</label><input id="cfg_glm_model" type="text" placeholder="GLM-4.6"></div>
+    <div class="frow"><label for="cfg_glm_key">API Key</label><input id="cfg_glm_key" type="password" placeholder="留空 = 走同源代理 BUILTIN 注入"></div>
     <div class="note">同源访问时留空即可：代理用服务器本地 <code>glm_key.local.json</code> 的 GLM Key 注入并转发（当前配置指向 <code>open.bigmodel.cn</code> 智谱端点，实测返回 <code>glm-5.3-flash</code>）。file:// 直开时需填入自己的 Key（走官方端点直连）。</div>
     <div class="actions">
       <button class="btn glm" onclick="probeGlm()">连通自检</button>
@@ -178,7 +186,7 @@ body{
 
   <p class="foot">说明：① 同源通道下前端永不持有真实 Key，只发 <code>BUILTIN_JEV</code> / <code>BUILTIN</code> 占位符由代理替换；② 优先级：统一配置（本页）&gt; 各台独立 Key 面板；③ 清除后各台回到「留空 = 内置 Key 注入」的默认状态。</p>
 </div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 /* ---- 通道锁定（与其余各台一致）----
    http(s) → 同源代理（/v1/systemone、/v1/glm）
