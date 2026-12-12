@@ -11,7 +11,7 @@ R52/R53 安全加固（2026-11-21，部署版：保留本机现网全部机制�
 - API 转发通道（/v1/systemone、/v1/glm、/v1/recompile、/v1/vkb/*）在既有 host白名单
   + 限流之上，新增 X-Workbench-Token 校验（不符 403）。
 - token 首次启动自动生成存 ROOT/token.local.json，经同源 GET /token.txt 下发
-  （每 IP 2次/60秒限流 + Sec-Fetch-Site: cross-site 拒绝）。
+  （每 IP 20次/60秒限流 + Sec-Fetch-Site: cross-site 拒绝）。
 - 前端页面已注入补丁：自动 fetch /token.txt 并给同源 /v1/ 请求附带 token 头。
 - 环境变量 JEV_TOKEN 可显式指定 token；token 文件不可写时跳过校验（行为同旧版）。
 """
@@ -52,6 +52,12 @@ D3_BASE = os.environ.get("D3_BASE", "http://127.0.0.1:8788")
 # （headless Edge 步进导航 + d3 三题观察，仅本地可跑；navstep 含推理，超时放宽到 180s）
 NAV_PREFIX = "/v1/nav"
 NAV_BASE = os.environ.get("NAV_BASE", "http://127.0.0.1:8789")
+
+# SAG2 知识库多跳检索服务（serve_sag2.py）：第 7 应用「SAG2 知识库多跳检索台」后端，
+# /v1/sag2* 前缀转发（BM25 初检 / 线索词提取 / 权限过滤 / 纯 BM25 对照基线 /
+# RAG 向量对照臂 sag2vecsearch+sag2ragbaseline，纯本机检索，秒级返回）
+SAG2_PREFIX = "/v1/sag2"
+SAG2_BASE = os.environ.get("SAG2_BASE", "http://127.0.0.1:%s" % os.environ.get("SAG2_PORT", "8790"))
 
 # GLM 配置：优先读 glm_key.local.json（已验证可用的 coding 端点 + Key）
 _glm_cfg_path = os.path.join(ROOT, "glm_key.local.json")
@@ -114,7 +120,7 @@ if not ACCESS_TOKEN:
         print("R52: 令牌文件不可写，本次运行跳过令牌校验（行为同旧版）")
         ACCESS_TOKEN = ""
 
-# R53：/token.txt 下发端点专用限流（每 IP 2 次/60 秒）——
+# R53：/token.txt 下发端点专用限流（每 IP 20 次/60 秒）——
 # 页面启动只拉 1 次，刷新不误伤；防脚本高频拉 token 配合限流窗口打满上游配额
 TOKEN_FETCH_N = 20
 _TOKEN_FETCH_LOCK = threading.Lock()
@@ -148,8 +154,11 @@ MAX_BODY = 12 * 1024 * 1024
 
 # 固定窗口限流：{路径桶: (窗口内最大次数, 窗口秒)}；/v1/vkb 为前缀桶
 RATE_LIMITS = {
-    "/v1/systemone": (60, 60),
-    "/v1/glm": (30, 60),
+    # SAG2 台的答案要点支撑层会在证据判断之外，每题再发一次 Jev 判定（三臂 = 三倍），
+    # 60/60s 撑不住 15 题全量评测，放宽到 180/60s
+    "/v1/systemone": (180, 60),
+    # 答案生成层：三臂 × 15 题 = 45 次生成，30/60s 会撞墙 → 90/60s
+    "/v1/glm": (90, 60),
     "/v1/recompile": (2, 60),
     "/v1/vkb": (60, 60),
     "/v1/d3route": (30, 60),
@@ -157,6 +166,8 @@ RATE_LIMITS = {
     "/v1/navstart": (10, 60),
     "/v1/navstep": (60, 60),
     "/v1/navclose": (30, 60),
+    # SAG2 检索：单题最多 search+terms+search 三次调用，三臂 15 题全量评测 ≈ 150 次，均为本机毫秒级
+    "/v1/sag2": (300, 60),
 }
 _rate_bucket = {}
 
@@ -222,7 +233,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._check_origin(): return
         path = self.path.split("?")[0]
         # R52：同源下发访问令牌（前端注入补丁自动 fetch；页面业务代码零改动）。
-        # R53：端点自身限流（2次/60秒）+ cross-site 拒绝（现代浏览器自动带 Sec-Fetch-Site）。
+        # R53：端点自身限流（20次/60秒）+ cross-site 拒绝（现代浏览器自动带 Sec-Fetch-Site）。
         if path == "/token.txt":
             site = self.headers.get("Sec-Fetch-Site", "")
             if site in ("cross-site", "same-protocol-cross-site"):
@@ -236,7 +247,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             ip = self.client_address[0] if self.client_address else "?"
             if not _token_fetch_ok(ip):
-                body = json.dumps({"detail": "token fetch rate limit: 2 / 60s per IP"}).encode()
+                body = json.dumps({"detail": "token fetch rate limit: 20 / 60s per IP"}).encode()
                 self.send_response(429)
                 self._cors()
                 self.send_header("Content-Type", "application/json")
@@ -300,6 +311,18 @@ class Handler(BaseHTTPRequestHandler):
                 self._token_denied()
                 return
             self._forward_nav("GET", path, None)
+            return
+        # SAG2 检索 GET（healthz/stats/eval/passage）：与 d3/nav 同款 rate + token 闸门
+        if path.startswith(SAG2_PREFIX):
+            if not _rate_ok("/v1/sag2", self.client_address[0]):
+                self._rate_limited()
+                return
+            if not _token_ok(self):
+                self._token_denied()
+                return
+            # 透传原始 path（含 query）：sag2passage 靠 ?pid=&role= 传参，
+            # 而上面的 path 已 split("?") 去掉了 query，直接用会让上游收到 404
+            self._forward_sag2("GET", self.path, None)
             return
         if path in ("/", "/index.html"):
             # 仓库布局：页面在 demos/ 子目录；平面布局：与本文件同目录
@@ -438,6 +461,19 @@ class Handler(BaseHTTPRequestHandler):
             body = self._read_body()
             if body is None: return
             self._forward_nav("POST", path, body)
+            return
+        if path.startswith(SAG2_PREFIX):
+            # /v1/sag2search 等不在 RATE_LIMITS 精确键里 → 上面通用闸门 bucket=None 会跳过，
+            # 这里显式补限流 + token（同 R57 对 /v1/channels/switch 的修正）
+            if not _rate_ok("/v1/sag2", self.client_address[0]):
+                self._rate_limited()
+                return
+            if not _token_ok(self):
+                self._token_denied()
+                return
+            body = self._read_body()
+            if body is None: return
+            self._forward_sag2("POST", path, body)
             return
         if path.startswith("/v1/systemone"):
             target, fwd = JEV_UPSTREAM, opener
@@ -582,6 +618,27 @@ class Handler(BaseHTTPRequestHandler):
             print("[navfwd] %s %s ip=%s ✗ 写回失败 %s: %s" % (
                 method, path, ip, type(e).__name__, e), flush=True)
 
+    def _forward_sag2(self, method, path, body):
+        """转发 SAG2 知识库检索服务：/v1/sag2* → serve_sag2.py（本机 BM25 检索，超时 30s 足够）"""
+        target = SAG2_BASE + path
+        req = urllib.request.Request(
+            target, data=body if method == "POST" else None, method=method,
+            headers={"Content-Type": "application/json"})
+        try:
+            with opener.open(req, timeout=30) as resp:
+                payload, status = resp.read(), resp.status
+        except urllib.error.HTTPError as e:
+            payload, status = e.read(), e.code
+        except Exception as e:  # noqa: BLE001
+            payload = json.dumps({"detail": "sag2 forwarder error: %s（serve_sag2.py 是否在 %s 上跑着？）" % (e, SAG2_BASE)}).encode("utf-8")
+            status = 502
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(payload)))
+        self._cors()
+        self.end_headers()
+        self.wfile.write(payload)
+
     def log_message(self, *a):  # 安静模式
         pass
 
@@ -589,7 +646,7 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     print("Serving duel_chat.html + Jev forwarder at http://127.0.0.1:%d" % PORT)
     if ACCESS_TOKEN:
-        print("R52: API 转发通道已启用令牌校验（/token.txt 同源下发，2次/60秒）")
+        print("R52: API 转发通道已启用令牌校验（/token.txt 同源下发，20次/60秒）")
     else:
         print("R52: 未启用令牌校验（token 文件不可写），行为同旧版")
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()

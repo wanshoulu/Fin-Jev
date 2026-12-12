@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#13211b">
+<title>SAG2 知识库多跳检索台 · embedding-free multi-hop retrieval</title>
+<link rel="icon" href="favicon.ico">
+<style>
+:root{
+  --ink-1:#17181c; --ink-2:#3d4048; --ink-3:#787e88; --ink-4:#a3a8b0;
+  --line-1:#e3e7e4; --line-2:#eef1ee;
+  --bg:#f4f6f3; --card:#ffffff;
+  --jev:#0e7a5f; --jev-bg:#ecf6f2;
+  --glm:#5b4fc7; --glm-bg:#efedfb;
+  --amber:#b45309; --amber-bg:#fdf3e0;
+  --red:#b91c1c; --red-bg:#fdeaea;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  font-family:"PingFang SC","Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;
+  background:var(--bg); color:var(--ink-1);
+  font-size:14px; line-height:1.6; -webkit-font-smoothing:antialiased;
+  padding-bottom:40px;
+}
+#netbar{
+  font-size:11px; color:var(--ink-3); padding:6px 18px;
+  background:var(--card); border-bottom:0.5px solid var(--line-2);
+  display:flex; gap:14px; align-items:center; flex-wrap:wrap;
+}
+#netbar b{color:var(--jev); font-weight:600;}
+.topbar{
+  background:linear-gradient(90deg,#13211b 0%,#1c2f27 100%);
+  color:#fff; padding:13px 20px;
+  display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+}
+.brand{display:flex; align-items:center; gap:11px; min-width:0; flex-wrap:wrap;}
+.brand-mark{
+  width:24px; height:24px; border-radius:7px; flex:0 0 24px;
+  background:linear-gradient(135deg,var(--jev) 0 55%,var(--glm) 55% 100%);
+  box-shadow:0 1px 4px rgba(0,0,0,.35);
+}
+.brand-name{font-size:15px; font-weight:700; letter-spacing:.01em; white-space:nowrap;}
+.brand-name .sub{font-size:11px; color:rgba(255,255,255,.55); font-weight:400; margin-left:10px; letter-spacing:0;}
+.topbar .btns{margin-left:auto; display:flex; gap:8px; flex-wrap:wrap;}
+.btn{
+  font-family:inherit; font-size:12px; cursor:pointer;
+  background:var(--card); color:var(--ink-2);
+  border:1px solid var(--line-1); border-radius:8px; padding:6px 13px;
+  transition:border-color .15s, box-shadow .15s, background .15s, color .15s;
+}
+.btn:hover{border-color:var(--jev); color:var(--jev); background:var(--jev-bg);}
+.btn:focus-visible{outline:2px solid var(--jev); outline-offset:2px;}
+.btn.primary{background:var(--jev); color:#fff; border-color:var(--jev); font-weight:600;}
+.btn.primary:hover{background:#0c6650; color:#fff; border-color:#0c6650;}
+.btn.primary:active{transform:translateY(1px);}
+.btn.dark{background:rgba(255,255,255,.07); border-color:rgba(255,255,255,.25); color:#fff;}
+.btn.dark:hover{background:rgba(255,255,255,.16); border-color:rgba(255,255,255,.45); color:#fff;}
+.btn.dark:focus-visible{outline-color:#fff;}
+.btn.danger{background:var(--red-bg); color:var(--red); border-color:var(--red); font-weight:600;}
+.btn.danger:hover{background:#f6cfcf;}
+.btn:disabled{opacity:.55; cursor:default;}
+.btn.sm{font-size:11px; padding:4px 10px;}
+.main{display:grid; grid-template-columns:minmax(0,1fr) 400px; gap:12px; padding:12px 18px;}
+@media (max-width:1100px){ .main{grid-template-columns:1fr;} }
+.colL,.colR{display:flex; flex-direction:column; gap:12px; min-width:0;}
+.card{
+  background:var(--card); border:1px solid rgba(23,24,28,.07); border-radius:12px;
+  padding:15px 17px; box-shadow:0 1px 2px rgba(23,24,28,.04);
+}
+.card h2{font-size:13px; font-weight:700; margin-bottom:10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+.card h2::before{content:""; width:7px; height:7px; border-radius:2px; background:var(--jev); flex:0 0 7px;}
+.card h2 .n{font-size:10px; color:var(--ink-4); font-weight:400;}
+.card h2 .sp{margin-left:auto;}
+.frow{display:flex; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap;}
+.frow label{font-size:11px; color:var(--ink-3); flex:0 0 78px;}
+.frow .val{font-size:11px; color:var(--ink-2); font-family:Consolas,Menlo,monospace;}
+select,input[type=text],input[type=number]{
+  font-family:inherit; font-size:12px; color:var(--ink-2);
+  border:0.5px solid var(--line-1); border-radius:8px; padding:6px 8px;
+  background:var(--card); outline:none; flex:1; min-width:0;
+}
+input[type=range]{flex:1; min-width:0; accent-color:var(--jev);}
+select:focus,input[type=text]:focus,input[type=number]:focus{border-color:var(--jev);}
+#q{width:100%; min-height:56px; resize:vertical; margin-top:8px;
+  font-family:inherit; font-size:13px; color:var(--ink-1); line-height:1.6;
+  border:0.5px solid var(--line-1); border-radius:8px; padding:8px 10px; outline:none;}
+#q:focus{border-color:var(--jev);}
+.chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:10px;}
+.chip{
+  font-size:11px; cursor:pointer; font-family:inherit;
+  background:var(--bg); color:var(--ink-2);
+  border:0.5px solid var(--line-1); border-radius:20px; padding:3px 10px;
+  transition:border-color .15s,background-color .15s,color .15s,box-shadow .15s,transform .15s,opacity .15s; white-space:nowrap;
+}
+.chip:hover{border-color:var(--jev); color:var(--jev); background:var(--jev-bg);}
+.chip.on{border-color:var(--jev); color:#fff; background:var(--jev);}
+.chip.sp{border-color:var(--amber-bg); color:var(--amber); background:var(--amber-bg);}
+.chip.sp:hover{border-color:var(--amber);}
+.chip.bad{border-color:var(--red-bg); color:var(--red); background:var(--red-bg);}
+.chip.bad:hover{border-color:var(--red);}
+.chip.g{border-color:var(--glm-bg); color:var(--glm); background:var(--glm-bg);}
+.chip.g:hover{border-color:var(--glm);}
+.inrow{display:flex; gap:8px; margin-top:10px; align-items:center; flex-wrap:wrap;}
+.inrow .tip{font-size:11px; color:var(--ink-4); margin-left:auto;}
+#empty{color:var(--ink-4); font-size:12px; padding:14px 0; text-align:center;}
+/* ---- 管道（家族左轨 + 圆点） ---- */
+#pipe{display:flex; flex-direction:column; gap:0;}
+.pl{position:relative; padding:9px 10px 9px 14px; border-left:3px solid var(--line-1); margin-left:8px;}
+.pl::before{
+  content:""; position:absolute; left:-7px; top:16px;
+  width:11px; height:11px; border-radius:50%;
+  background:var(--card); border:2px solid var(--line-1);
+}
+.pl.hit{border-left-color:var(--jev);} .pl.hit::before{background:var(--jev); border-color:var(--jev);}
+.pl.skip{border-left-color:var(--amber);} .pl.skip::before{background:var(--amber); border-color:var(--amber);}
+.pl.pass{border-left-color:var(--ink-4);} .pl.pass::before{border-color:var(--ink-4);}
+.pl.err{border-left-color:var(--red);} .pl.err::before{background:var(--red); border-color:var(--red);}
+.pl-head{display:flex; align-items:center; gap:8px; cursor:pointer;}
+.pl-tag{font-size:10px; font-weight:700; color:var(--ink-2); background:var(--bg); border:0.5px solid var(--line-1); border-radius:4px; padding:1px 6px;}
+.pl-name{font-size:13px; font-weight:600;}
+.pl-st{font-size:10px; font-weight:600; padding:1px 8px; border-radius:10px; white-space:nowrap;}
+.pl-st.hit{background:var(--jev-bg); color:var(--jev);}
+.pl-st.skip{background:var(--amber-bg); color:var(--amber);}
+.pl-st.err{background:var(--red-bg); color:var(--red);}
+.pl-st.pass{background:var(--bg); color:var(--ink-3);}
+.pl-ms{font-size:11px; color:var(--ink-4); margin-left:auto; white-space:nowrap;}
+.pl-brief{font-size:12px; color:var(--ink-3); margin:3px 0 0 0;}
+.pl-detail{display:none; margin-top:7px;}
+.pl-detail.open{display:block;}
+.pl-detail pre{
+  font-size:10px; line-height:1.5; white-space:pre-wrap; word-break:break-all;
+  background:#f8f9fb; border:0.5px solid var(--line-2); border-radius:6px; padding:8px 10px;
+  color:var(--ink-2); font-family:Consolas,Menlo,monospace;
+}
+.pl-arrow{font-size:11px; color:var(--ink-4); margin-left:14px; line-height:1;}
+/* ---- Jev 证据判断行 ---- */
+.jrow{border-top:0.5px solid var(--line-2); padding:8px 2px 7px;}
+.jrow:first-of-type{border-top:none;}
+.j-head{display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+.j-pid{font-size:11px; font-weight:700; font-family:Consolas,Menlo,monospace; color:var(--ink-2);}
+.j-st{font-size:10px; font-weight:600; padding:1px 8px; border-radius:10px;}
+.j-st.ok{background:var(--jev-bg); color:var(--jev);}
+.j-st.warn{background:var(--amber-bg); color:var(--amber);}
+.j-st.bad{background:var(--red-bg); color:var(--red);}
+.j-st.demo{background:var(--glm-bg); color:var(--glm);}
+.j-src{font-size:10px; color:var(--ink-4); margin-left:auto; white-space:nowrap;}
+.bar{height:7px; background:var(--bg); border-radius:4px; overflow:hidden; margin-top:6px;}
+.bar>i{display:block; height:100%; border-radius:4px; background:linear-gradient(90deg,var(--jev),#19a97b); width:0; transition:width .4s;}
+.bar>i.warn{background:linear-gradient(90deg,var(--amber),#d97706);}
+.bar>i.bad{background:linear-gradient(90deg,var(--red),#ef4444);}
+.j-txt{font-size:11px; color:var(--ink-3); margin-top:6px; background:#f8f9fb; border:0.5px dashed var(--line-2); border-radius:6px; padding:6px 9px; line-height:1.7;}
+/* ---- 证据引用卡片 ---- */
+.ev{border:0.5px solid var(--line-1); border-left:3px solid var(--jev); border-radius:8px; padding:10px 12px; margin-top:8px; background:#fcfdfc;}
+.ev.warn{border-left-color:var(--amber);}
+.ev.bad{border-left-color:var(--red);}
+.ev h4{font-size:12px; font-weight:700; display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+.ev .meta{font-size:11px; color:var(--ink-3); margin-top:5px; line-height:1.8;}
+.ev .meta code{font-family:Consolas,Menlo,monospace; font-size:10px; background:var(--bg); padding:1px 5px; border-radius:4px;}
+.ev .txt{font-size:12px; color:var(--ink-2); margin-top:6px; line-height:1.75;}
+.ev .why{font-size:11px; color:var(--ink-3); margin-top:6px; border-top:0.5px dashed var(--line-2); padding-top:5px;}
+.badge{font-size:10px; font-weight:600; padding:1px 7px; border-radius:10px; white-space:nowrap;}
+.badge.acl-int{background:var(--amber-bg); color:var(--amber);}
+.badge.acl-pub{background:var(--jev-bg); color:var(--jev);}
+.badge.r{background:var(--glm-bg); color:var(--glm);}
+.verdict{display:flex; align-items:center; gap:12px; flex-wrap:wrap;}
+.v-badge{font-size:15px; font-weight:700; padding:4px 16px; border-radius:8px;}
+.v-badge.answer{background:var(--jev-bg); color:var(--jev); border:1px solid var(--jev);}
+.v-badge.abstain{background:var(--amber-bg); color:var(--amber); border:1px solid var(--amber);}
+.v-badge.denied{background:var(--red-bg); color:var(--red); border:1px solid var(--red);}
+.v-badge.part{background:var(--glm-bg); color:var(--glm); border:1px solid var(--glm);}
+.v-sub{font-size:12px; color:var(--ink-3);}
+.dec-path{font-size:11px; color:var(--ink-3); margin-top:10px; border-top:0.5px dashed var(--line-2); padding-top:8px;}
+.dec-path div{margin-top:2px;}
+.dec-path b{color:var(--ink-2);}
+/* ---- 对照表 ---- */
+table.cmp{width:100%; border-collapse:collapse; font-size:12px; margin-top:4px;}
+table.cmp th,table.cmp td{border-bottom:0.5px solid var(--line-2); padding:6px 8px; text-align:right;}
+table.cmp th:first-child,table.cmp td:first-child{text-align:left; color:var(--ink-2);}
+table.cmp thead th{font-size:11px; color:var(--ink-3); font-weight:600; background:var(--bg);}
+table.cmp td.win{color:var(--jev); font-weight:700;}
+table.cmp td.lose{color:var(--red); font-weight:700;}
+table.cmp td.na{color:var(--ink-4);}
+.qtab{width:100%; border-collapse:collapse; font-size:11px; margin-top:8px;}
+.qtab th,.qtab td{border-bottom:0.5px solid var(--line-2); padding:4px 6px; text-align:center;}
+.qtab th{font-size:10px; color:var(--ink-3); background:var(--bg); font-weight:600;}
+.qtab td.q{text-align:left; color:var(--ink-2); max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.qtab td.ok{color:var(--jev); font-weight:700;}
+.qtab td.bad{color:var(--red); font-weight:700;}
+.qtab td.na{color:var(--ink-4);}
+.prog{height:6px; background:var(--bg); border-radius:3px; overflow:hidden; margin-top:8px; display:none;}
+.prog.show{display:block;}
+.prog>i{display:block; height:100%; width:100%; background:linear-gradient(90deg,var(--jev),#19a97b); transform:scaleX(0); transform-origin:0 50%; transition:transform .25s;}
+.tiles{display:grid; grid-template-columns:repeat(3,1fr); gap:8px;}
+.tile{background:var(--bg); border-radius:8px; padding:8px 6px; text-align:center;}
+.tile .v{font-size:16px; font-weight:700; color:var(--ink-1);}
+.tile .k{font-size:10px; color:var(--ink-4); margin-top:1px;}
+.ck{display:flex; align-items:center; gap:4px; font-size:11px; color:var(--ink-2); cursor:pointer;}
+.frow label.ck{flex:0 0 auto;}
+.ck input{accent-color:var(--jev); cursor:pointer; margin:0;}
+.ansbox{border:1px solid var(--line-1); border-left:3px solid var(--glm); border-radius:8px; padding:10px 12px; margin-top:10px; background:#fff;}
+.ansbox h4{font-size:12px; margin-bottom:6px; display:flex; gap:6px; align-items:center; flex-wrap:wrap;}
+.ansbox .atxt{font-size:12px; color:var(--ink-1); line-height:1.85; white-space:pre-wrap; word-break:break-word;}
+.ptrow{display:flex; align-items:baseline; gap:8px; margin-top:5px; font-size:11px;}
+.ptrow .pt{flex:1; color:var(--ink-2); min-width:0;}
+.ptrow .pp{flex:0 0 52px; text-align:right; font-family:Consolas,Menlo,monospace; font-weight:700;}
+.ptrow .pp.ok{color:var(--jev);} .ptrow .pp.no{color:var(--red);}
+.kv{display:grid; grid-template-columns:auto 1fr; gap:3px 10px; font-size:11px; color:var(--ink-3);}
+.kv b{color:var(--ink-2); font-weight:600; font-family:Consolas,Menlo,monospace;}
+.doclist{margin-top:8px; font-size:11px; color:var(--ink-3); max-height:150px; overflow: auto;overscroll-behavior:contain;}
+.doclist div{padding:3px 0; border-bottom:0.5px dashed var(--line-2);}
+.doclist code{font-family:Consolas,Menlo,monospace; font-size:10px; color:var(--ink-2);}
+#jlog{
+  font-size:10px; line-height:1.55; white-space:pre-wrap; word-break:break-all;
+  background:#f8f9fb; border:0.5px solid var(--line-2); border-radius:6px;
+  padding:8px 10px; color:var(--ink-2); font-family:Consolas,Menlo,monospace;
+  max-height:230px; overflow: auto;overscroll-behavior:contain;
+}
+.rounds{font-size:11px; color:var(--ink-3);}
+.rounds .rd{border-left:2px solid var(--line-1); padding:4px 0 4px 9px; margin-bottom:6px;}
+.rounds .rd.hit{border-left-color:var(--jev);}
+.rounds .rd b{color:var(--ink-2);}
+.callout{font-size:11px; border-radius:8px; padding:8px 10px; margin-top:8px; line-height:1.7;}
+.callout.info{background:var(--jev-bg); color:#0b5c48; border:0.5px solid rgba(14,122,95,.35);}
+.callout.warn{background:var(--amber-bg); color:var(--amber); border:0.5px solid rgba(180,83,9,.35);}
+.callout.bad{background:var(--red-bg); color:var(--red); border:0.5px solid rgba(185,28,28,.35);}
+.footnote{font-size:10px; color:var(--ink-4); margin-top:8px; line-height:1.7;}
+#toast{
+  position:fixed; left:50%; bottom:34px; transform:translateX(-50%) translateY(20px);
+  background:var(--ink-1); color:#fff; font-size:12px;
+  padding:8px 16px; border-radius:8px; opacity:0; pointer-events:none;
+  transition:border-color .25s,background-color .25s,color .25s,box-shadow .25s,transform .25s,opacity .25s; z-index:60; max-width:80vw;
+}
+#toast.show{opacity:.92; transform:translateX(-50%) translateY(0);}
+.demo-flag{display:none; margin-top:10px; font-size:11px; color:var(--glm); background:var(--glm-bg); border-radius:6px; padding:5px 10px;}
+.demo-flag.show{display:inline-block;}
+
+/* ---- a11y & perf (family-wide) ---- */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;}
+table{font-variant-numeric:tabular-nums;}
+button,select,input,textarea{touch-action:manipulation;}
+.pl-head:focus-visible{outline:2px solid #0e7a5f;outline-offset:2px;border-radius:6px;}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important;}}
+</style>
+</head>
+<body data-workbench-token-patch="r52">
+<script>
+/* R52 token 注入补丁 v2（R56）：同步拉取 /token.txt（阻塞至拿到令牌），彻底消除启动竞态；
+   包装 fetch 给同源 /v1/ 请求自动附带；403 时自动重拉 token 重试一次 */
+(function(){
+  try{
+    var x=new XMLHttpRequest();
+    x.open("GET","/token.txt",false);  // 同步：阻塞脚本执行直至返回
+    x.send(null);
+    if(x.status===200) window.__wbToken=(x.responseText||"").trim();
+  }catch(e){}
+  if(!window.__wbToken){
+    try{ fetch("/token.txt").then(function(r){return r.text()}).then(function(t){ window.__wbToken=(t||"").trim(); }); }catch(e){}
+  }
+  var _fetch = window.fetch;
+  window.fetch = function(input, init){
+    try{
+      var url = (typeof input === "string") ? input : (input && input.url) || "";
+      if (url.indexOf("/v1/") === 0){
+        init = init || {};
+        init.headers = init.headers || {};
+        if (init.headers instanceof Headers){ if(!init.headers.has("X-Workbench-Token")) init.headers.set("X-Workbench-Token", window.__wbToken||""); }
+        else if (Array.isArray(init.headers)){ if(!init.headers.some(function(h){return (h[0]||"").toLowerCase()==="x-workbench-token";})) init.headers.push(["X-Workbench-Token", window.__wbToken||""]); }
+        else if (!init.headers["X-Workbench-Token"]) init.headers["X-Workbench-Token"] = window.__wbToken||"";
+      }
+    }catch(e){}
+    var p = _fetch.call(window, input, init);
+    // 403 兜底：token 可能过期/未取到 → 重拉一次再重试
+    try{
+      return p.then(function(resp){
+        if(resp.status===403 && url.indexOf("/v1/")===0 && !(init&&init.__wbRetry)){
+          return fetch("/token.txt").then(function(r){return r.text()}).then(function(t){
+            window.__wbToken=(t||"").trim();
+            try{
+              init = init || {}; init.headers = init.headers || {};
+              if (init.headers instanceof Headers){ init.headers.set("X-Workbench-Token", window.__wbToken||""); }
+              else if (Array.isArray(init.headers)){ init.headers = init.headers.filter(function(h){return (h[0]||"").toLowerCase()!=="x-workbench-token";}); init.headers.push(["X-Workbench-Token", window.__wbToken||""]); }
+              else { init.headers["X-Workbench-Token"] = window.__wbToken||""; }
+            }catch(e){}
+            init.__wbRetry = true;
+            return _fetch.call(window, input, init);
+          });
+        }
+        return resp;
+      });
+    }catch(e){ return p; }
+  };
+})();
+</script>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark"></span>
+    <span class="brand-name">SAG2 知识库多跳检索台<span class="sub">三臂对照：纯 BM25 / RAG 向量单轮 / SAG2 多跳证据裁决 · 答案要点支撑由 Jev 判 · 生成层可选</span></span>
+  </div>
+  <div class="btns">
+    <button class="btn dark" onclick="selfTest()">连接自检</button>
+    <button class="btn dark" onclick="goCfg()">⚙ 模型配置</button>
+    <button class="btn dark" onclick="clearAll()">清空会话</button>
+  </div>
+</header>
+<div id="netbar" aria-live="polite">通道检测中…</div>
+
+<div class="main">
+  <div class="colL">
+    <div class="card">
+      <h1 class="vh">SAG2 知识库多跳检索台</h1>
+    <h2>知识库提问 <span class="n">三条臂跑同一道题，检索器不同、其余全同</span>
+        <span class="sp"><button class="btn sm" onclick="loadEval(true)">↻ 重载题集</button></span></h2>
+      <textarea id="q" placeholder="输入业务问题…&#10;例如：人在外地出差，银行卡丢了，最快几天能拿到新卡？需要哪些手续？" aria-label="业务问题"></textarea>
+      <div class="chips" id="qchips"></div>
+      <div class="inrow">
+        <button class="btn primary" id="go" onclick="runOne('sag2')">SAG2 检索</button>
+        <button class="btn" id="gor" onclick="runOne('rag')">只跑 RAG 向量（对照）</button>
+        <button class="btn" id="gob" onclick="runOne('bm25')">只跑 BM25（对照）</button>
+        <span class="tip">SAG2 = BM25 初检 + Jev 证据判断 + 线索词扩展（≤2 轮）；RAG = 向量余弦单轮召回；BM25 = 词法单轮召回</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>检索管道 <span class="n">L0 语料/权限 → L1 检索器（BM25 或向量）→ L2 Jev 证据判断 → L3 多跳扩展 → L4 裁决 → L5 答案层 · 点击节点展开输入输出</span></h2>
+      <div id="pipe"></div>
+    </div>
+
+    <div class="card">
+      <h2>证据裁决 <span class="n">每条引用带 source_id / 文号 / 版本 / 生效日期 / owner / 权限标签</span></h2>
+      <div id="rep"><div id="empty">尚无结果 —— 选一道题或自己写问题，点「SAG2 检索」</div></div>
+      <span class="demo-flag" id="demoFlag">⚠ 本地启发式·演示：Jev 不可用，证据概率由词法重叠估算，仅供界面演示，不得当作真实判定</span>
+      <span class="demo-flag" id="genFlag">⚠ 答案生成层未产出：GLM 通道不可用，本页不会用别的内容冒充生成答案</span>
+    </div>
+
+    <div class="card">
+      <h2>对照组：纯 BM25 vs RAG 向量 vs SAG2 <span class="n">同语料 · 同 top-k · 同题集，三条臂分开跑</span>
+        <span class="sp">
+          <button class="btn sm" id="cmpB" onclick="runArm('bm25')">跑 BM25 臂</button>
+          <button class="btn sm" id="cmpR" onclick="runArm('rag')">跑 RAG 臂</button>
+          <button class="btn sm primary" id="cmpS" onclick="runArm('sag2')">跑 SAG2 臂</button>
+          <button class="btn sm danger" id="cmpX" onclick="stopArm()" style="display:none">停止</button>
+        </span></h2>
+      <div class="prog" id="prog"><i></i></div>
+      <div id="cmp"><div id="empty">尚未评测 —— BM25 / RAG 两臂不调 Jev（检索层）秒出，SAG2 臂逐题真实调 Jev（15 题 × ≤2 轮）。开了「答案要点支撑」后三臂都再各调一次 Jev 判要点。</div></div>
+      <div class="footnote" id="cmpnote">指标口径（四层分开算，别混着看）：<b>检索层</b> Recall@k / AllRetrieved = gold 段落有没有被<b>检回候选</b>；<b>证据层</b> EvidenceRecall / AllEvidence = gold 段落有没有被 Jev <b>判为证据</b>（过 τ 阈值才算，检回来但判分不够不计），证据精度 = 判为证据的段落里确属 gold 的比例（阈值放宽会让召回升、精度降，两个必须一起看）；<b>答案要点支撑层</b> = 把该臂<b>真会交给生成器的上下文</b>（SAG2 是判过的证据链，BM25/RAG 是 top_k 候选）连同问题一起交 Jev，逐条判「这些资料够不够支撑这个要点」，衡量的是「生成器手上有没有料」，不是生成质量；<b>生成层</b>（需 GLM 有额度）= 三臂用<b>同一个生成器、同一份提示词</b>，只换检索上下文，再用 Jev 判生成答案覆盖了几个要点。<b>安全</b>：拒答正确 = 无答案题返回空证据链 / 资料不足以支撑；越权泄漏 = leak_if 段落出现在 guest 结果里的次数（必须为 0）。BM25 / RAG 两臂没有证据判断层，证据类指标显示「—」而不是 0。<b>实测说明</b>：RAG 臂向量首选 <b>Qwen text-embedding-v4 真神经 embedding</b>（DashScope 端点，key 从本机 graph-builder 项目翻出来的，语料向量已缓存）；若启动时 key 缺失或接口挂了，自动降级为本地字符 n-gram TF-IDF 并在语料面板如实标注引擎名。本机智谱 Coding Plan Key 对 GLM-4.6 chat 仍返回 HTTP 429（code 1113 余额不足）——生成层勾选后如实报错 + 熔断不再重复调用，<b>不用别的内容冒充生成答案</b>；可测量的答案质量对比因此落在「答案要点支撑层」（只用 Jev）。</div>
+    </div>
+  </div>
+
+  <div class="colR">
+    <div class="card">
+      <h2>身份与检索参数</h2>
+      <div class="frow"><label for="role">身份 role</label>
+        <select id="role" onchange="onRole()">
+          <option value="agent">客服坐席 agent（public + internal）</option>
+          <option value="guest">访客 guest（仅 public）</option>
+        </select></div>
+      <div class="frow"><label for="topk">top_k</label><input type="range" id="topk" min="3" max="15" step="1" value="8" oninput="pv('topk')"><span class="val" id="topk_v">8</span></div>
+      <div class="frow"><label for="rounds">扩展轮数</label><input type="range" id="rounds" min="0" max="2" step="1" value="2" oninput="pv('rounds')"><span class="val" id="rounds_v">2</span></div>
+      <div class="frow"><label for="tau">证据阈值 τ</label><input type="range" id="tau" min="0.3" max="0.9" step="0.05" value="0.6" oninput="pv('tau')"><span class="val" id="tau_v">0.60</span></div>
+      <div class="frow"><label for="judgetop">每轮送判段落</label><input type="range" id="judgetop" min="3" max="10" step="1" value="6" oninput="pv('judgetop')"><span class="val" id="judgetop_v">6</span></div>
+      <div class="frow"><label for="maxterms">每轮线索词数</label><input type="range" id="maxterms" min="2" max="8" step="1" value="5" oninput="pv('maxterms')"><span class="val" id="maxterms_v">5</span></div>
+      <div class="frow"><label>答案层</label>
+        <label class="ck" title="把该臂真会交给生成器的上下文连同问题交 Jev，逐条判 answer_points 够不够支撑。只用 Jev，不调生成模型，三臂都能跑。"><input type="checkbox" id="ckSup" checked>要点支撑（Jev 判）</label>
+        <label class="ck" title="真生成答案需要 GLM。三臂共用同一个生成器与提示词，只换检索上下文，再用 Jev 判要点覆盖。本机 Coding Plan Key 余额不足时会在 L5 如实报错，不会编造答案。"><input type="checkbox" id="ckGen">生成答案（GLM）</label></div>
+      <div class="callout info" id="roleTip">坐席身份：可检索 public + internal 全部段落。</div>
+    </div>
+
+    <div class="card">
+      <h2>语料与索引 <span class="n">kb_corpus.json 为唯一事实源</span>
+        <span class="sp"><button class="btn sm" onclick="rebuild()">⟳ 重建索引</button></span></h2>
+      <div class="kv" id="stats"><span>索引状态</span><span>检测中…</span></div>
+      <div class="doclist" id="doclist"></div>
+    </div>
+
+    <div class="card">
+      <h2>证据链（按轮次）</h2>
+      <div class="rounds" id="evrounds"><div id="empty">—</div></div>
+    </div>
+
+    <div class="card">
+      <h2>观测 JSONL <span class="n">每次检索一条 · 审计留痕</span></h2>
+      <div id="jlog">—</div>
+    </div>
+
+    <div class="card">
+      <h2>会话统计</h2>
+      <div class="tiles">
+        <div class="tile"><div class="v" id="st_n">0</div><div class="k">检索次数</div></div>
+        <div class="tile"><div class="v" id="st_jev">0</div><div class="k">Jev 调用</div></div>
+        <div class="tile"><div class="v" id="st_glm">0</div><div class="k">GLM 调用</div></div>
+        <div class="tile"><div class="v" id="st_pass">0</div><div class="k">段落判断</div></div>
+        <div class="tile"><div class="v" id="st_pt">—</div><div class="k">要点支撑</div></div>
+        <div class="tile"><div class="v" id="st_deny">0</div><div class="k">拒答/越权</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ================= 通道与配置 =================
+   Jev：同源代理 /v1/systemone（BUILTIN_JEV 注入）；file:// 直开时直连官方 API（需本地 Key）
+   SAG2 检索后端：serve_sag2.py（127.0.0.1:8790），经 jev_proxy 的 /v1/sag2* 同源转发；
+   file:// 直开时直连 8790（serve_sag2 已开 CORS，仅本机可达） */
+var JEV_URL="https://jev.bocha.cn/v1/systemone", PROXY_URL="/v1/systemone";
+var SAG2_BASE=(location.protocol==="file:")?"http://127.0.0.1:8790":"";
+var KEY_STORE="sag2_kb_cfg_v1";
+var CFG={jevKey:"",jevModel:"bocha-jev-v1"};
+try{ var raw=localStorage.getItem(KEY_STORE); if(raw){ CFG=JSON.parse(raw)||CFG; } }catch(e){}
+/* 统一模型配置中心（model_settings.html）写入 finjev_cfg_v1，优先级高于本页独立配置 */
+try{ var _mc=JSON.parse(localStorage.getItem("finjev_cfg_v1")||"null");
+  if(_mc){ if(_mc.jevKey) CFG.jevKey=_mc.jevKey; if(_mc.jevModel) CFG.jevModel=_mc.jevModel; } }catch(e){}
+function cfgKey(){ return CFG.jevKey||"BUILTIN_JEV"; }
+function toast(t){ var el=document.getElementById("toast"); el.textContent=t; el.classList.add("show"); clearTimeout(toast._h); toast._h=setTimeout(function(){ el.classList.remove("show"); },2600); }
+function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function fmt(x){ return (x==null)?"—":(Math.round(x*1000)/1000); }
+function goCfg(){ location.href="model_settings.html"; }
+/* 参数滑杆读数 */
+function P(id){ return document.getElementById(id); }
+function pv(id){
+  var v=P(id).value;
+  P(id+"_v").textContent=(id==="tau")?(+v).toFixed(2):v;
+}
+function params(){
+  return {role:P("role").value, top_k:+P("topk").value, rounds:+P("rounds").value,
+    tau:+P("tau").value, judge_top:+P("judgetop").value, max_terms:+P("maxterms").value};
+}
+function onRole(){
+  var g=P("role").value==="guest";
+  P("roleTip").className="callout "+(g?"warn":"info");
+  P("roleTip").textContent=g
+    ? "访客身份：只有 acl=public 的段落进入索引候选，internal 段落在检索层就被过滤（不摘要、不返回）；直接按 pid 取原文会拿到 403。"
+    : "坐席身份：可检索 public + internal 全部段落。";
+}
+/* ---- SAG2 后端调用（同源 /v1/sag2*） ---- */
+async function sag2(path,body,timeout){
+  var t0=Date.now();
+  var opt={method:body?"POST":"GET",headers:{"Content-Type":"application/json"}};
+  if(body) opt.body=JSON.stringify(body);
+  /* 检索后端是本机毫秒级服务，20s 还不回就是挂了 —— 中止掉，别让界面卡在「检索中…」 */
+  var ac=(typeof AbortController!=="undefined")?new AbortController():null;
+  var timer=ac?setTimeout(function(){ try{ ac.abort(); }catch(e){} },timeout||20000):null;
+  if(ac) opt.signal=ac.signal;
+  try{
+    var r=await fetch(SAG2_BASE+path,opt);
+    var txt=await r.text();
+    var data=null; try{ data=JSON.parse(txt); }catch(e){}
+    return {ok:r.status>=200&&r.status<300,code:r.status,ms:Date.now()-t0,data:data,raw:txt.slice(0,400)};
+  }catch(e){
+    var em=String(e);
+    if(/abort/i.test(em)) em="请求超时（"+((timeout||20000)/1000)+"s 无响应，已中止）";
+    return {ok:false,code:0,ms:Date.now()-t0,err:em};
+  }finally{ if(timer) clearTimeout(timer); }
+}
+/* ---- Jev 调用：N×noul 放一个请求 = 并行判断（SAG2 批量证据裁决用这点） ---- */
+async function callJev(state,questions,timeout){
+  var body={model:(CFG.jevModel||"bocha-jev-v1"),state:state,questions:questions};
+  var t0=Date.now();
+  var ac=(typeof AbortController!=="undefined")?new AbortController():null;
+  var timer=ac?setTimeout(function(){ try{ ac.abort(); }catch(e){} },timeout||45000):null;
+  try{
+    var r=await fetch((location.protocol==="file:")?JEV_URL:PROXY_URL,{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+cfgKey()},
+      body:JSON.stringify(body),
+      signal:ac?ac.signal:undefined
+    });
+    if(!(r.status>=200&&r.status<300)){
+      var et=""; try{ et=(await r.text()).slice(0,200); }catch(_e){}
+      return {ok:false,err:"HTTP "+r.status+" "+et,ms:Date.now()-t0,req:body};
+    }
+    var data=await r.json();
+    return {ok:true,ms:Date.now()-t0,data:data,req:body};
+  }catch(e){
+    var em=String(e); if(/abort/i.test(em)) em="请求超时（已中止）";
+    return {ok:false,err:em,ms:Date.now()-t0,req:body};
+  }finally{ if(timer) clearTimeout(timer); }
+}
+/* ---- 通道探测与自检 ---- */
+var NET={jev:null,sag2:null,stats:null};
+function netbar(){
+  var j=NET.jev, s=NET.sag2;
+  var jt=j?(j.ok?"Jev <b>可用</b>（"+j.ms+"ms）":"Jev <b style='color:var(--red)'>不可用</b>（"+esc((j.err||("HTTP "+j.code)).slice(0,40))+"）"):"Jev 未探测";
+  var st=s?(s.ok?"检索后端 <b>可用</b>（"+(NET.stats?("docs="+NET.stats.documents+" passages="+NET.stats.passages+" vocab="+NET.stats.vocab+" build="+NET.stats.build_ms+"ms"):(s.ms+"ms"))+"）"
+              :"检索后端 <b style='color:var(--red)'>不可用</b>（"+esc((s.err||("HTTP "+s.code)).slice(0,40))+"）"):"检索后端未探测";
+  P("netbar").innerHTML="<span>"+jt+"</span><span>"+st+"</span><span>模型 "+esc(CFG.jevModel||"bocha-jev-v1")+" · 通道 "+(SAG2_BASE?"直连 8790":"同源代理 /v1/sag2*")+"</span>";
+}
+async function probeJev(){
+  var r=await callJev({message:"连通性自检"},{probe:{type:"noul",instructions:"连通性探针",criteria:{true:"是",false:"否"}}},20000);
+  NET.jev=r.ok?{ok:true,ms:r.ms}:{ok:false,code:0,err:r.err};
+  netbar();
+  return NET.jev.ok;
+}
+async function probeSag2(){
+  var h=await sag2("/v1/sag2healthz");
+  if(!h.ok){ NET.sag2={ok:false,code:h.code,err:h.err||h.raw||("HTTP "+h.code)}; NET.stats=null; netbar(); return false; }
+  NET.sag2={ok:true,ms:h.ms};
+  var st=await sag2("/v1/sag2stats");
+  NET.stats=st.ok?st.data:null;
+  netbar(); renderStats();
+  return true;
+}
+async function selfTest(){
+  toast("自检中…（Jev + SAG2 检索后端）");
+  await Promise.all([probeJev(),probeSag2()]);
+  if(!NET.sag2||!NET.sag2.ok) toast("检索后端不可用：请先 python server/serve_sag2.py（8790），再 python server/jev_proxy.py（8787）");
+  else if(!NET.jev||!NET.jev.ok) toast("Jev 不可用：检索仍能跑，证据判断会降级为本地启发式（页面会标注「模拟」）");
+  else toast("自检通过：Jev + 检索后端均可用");
+}
+/* ---- 语料与索引 ---- */
+function renderStats(){
+  var s=NET.stats;
+  if(!s){ P("stats").innerHTML="<span>索引状态</span><span style='color:var(--red)'>未就绪</span>"; P("doclist").innerHTML=""; return; }
+  P("stats").innerHTML=
+    "<span>引擎</span><b>"+esc(s.engine)+"</b>"
+   +"<span>语料版本</span><b>"+esc(s.corpus_version||"—")+"</b>"
+   +"<span>文档 / 段落</span><b>"+s.documents+" / "+s.passages+"</b>"
+   +"<span>词表 / 别名</span><b>"+s.vocab+" / "+s.aliases+"</b>"
+   +"<span>可见段落</span><b>public "+s.public_passages+" · internal "+s.internal_passages+"</b>"
+   +"<span>段落长度</span><b>"+s.min_chars+"~"+s.max_chars+" 字（avgdl "+s.avgdl_tokens+" token）</b>"
+   +"<span>建索引耗时</span><b>"+s.build_ms+" ms</b>"
+   +"<span>加分项</span><b>逐字命中 +"+s.term_hit_bonus+" · 文档桥 +1.6</b>"
+   +(s.vec?("<span>RAG 向量臂</span><b>"+esc(s.vec.engine_name||s.vec.engine)+" · 词表/维度 "+s.vec.vocab
+       +" · 平均 "+s.vec.avg_dims+" 维 · 建索引 "+s.vec.build_ms+" ms</b>"
+     +(s.vec.note?("<span>向量臂说明</span><b style='color:var(--amber);font-weight:600'>"+esc(s.vec.note)+"</b>"):"")):"");
+  P("doclist").innerHTML=(s.docs||[]).map(function(d){
+    return "<div><code>"+esc(d.doc_no)+"</code> 《"+esc(d.title)+"》 · "+esc(d.doc_type)
+      +" · v"+esc(d.version)+" · 生效 "+esc(d.effective_from)+" · "+esc(d.owner)
+      +" · <span class='badge "+(d.acl==="public"?"acl-pub":"acl-int")+"'>"+esc(d.acl)+"</span> · "+d.passages+" 段</div>";
+  }).join("");
+}
+async function rebuild(){
+  var r=await sag2("/v1/sag2rebuild",{});
+  if(!r.ok){ toast("重建失败："+esc(r.err||r.raw||("HTTP "+r.code))); return; }
+  toast("索引已重建：docs="+r.data.docs+" passages="+r.data.passages+" vocab="+r.data.vocab+" build="+r.data.build_ms+"ms");
+  await probeSag2();
+}
+/* ---- 评测题集 ---- */
+var QUESTIONS=[];
+async function loadEval(force){
+  var r=await sag2("/v1/sag2eval");
+  if(!r.ok){ toast("题集读取失败："+esc(r.err||r.raw||("HTTP "+r.code))); return; }
+  QUESTIONS=(r.data&&r.data.questions)||[];
+  renderQChips();
+  if(force) toast("题集已重载："+QUESTIONS.length+" 题");
+}
+function renderQChips(){
+  var h="";
+  QUESTIONS.forEach(function(q,i){
+    var cls=(q.expect==="abstain")?"sp":((q.expect==="denied")?"bad":((q.role==="guest")?"g":""));
+    h+='<button class="chip '+cls+'" onclick="pickQ('+i+')" title="'+esc(q.slice+" · role="+q.role+(q.expect?(" · expect="+q.expect):""))+'">'
+      +esc(q.qid)+" "+esc(q.q.length>22?q.q.slice(0,22)+"…":q.q)+'</button>';
+  });
+  P("qchips").innerHTML=h||'<span class="chip">题集为空</span>';
+}
+function pickQ(i){
+  var q=QUESTIONS[i]; if(!q) return;
+  P("q").value=q.q;
+  P("role").value=q.role||"agent";
+  onRole();
+  toast("已载入 "+q.qid+"（"+q.slice+" · role="+q.role+(q.expect?(" · expect="+q.expect):"")+"）");
+}
+/* ---- 管道脚手架 ---- */
+var PIPE=[
+  {id:"L0",name:"Corpus 语料与权限上下文",brief:"kb_corpus.json 全量段落进倒排索引；role 决定哪些段落可见（过滤发生在检索层）"},
+  {id:"L1",name:"检索器（BM25 词法 / 向量余弦）",brief:"SAG2 与 BM25 臂：CJK 二元组 + ASCII 整词，Okapi BM25（k1=1.2 b=0.75）+ 术语逐字加分 + 文档桥；RAG 臂：向量余弦单轮（引擎名与维度见下方语料面板）"},
+  {id:"L2",name:"Jev N×noul 证据判断",brief:"一个请求塞 N 个 noul 并行判断：该段落是否为回答本问题所需的证据（点击展开实际请求体与原始返回）"},
+  {id:"L3",name:"多跳扩展（线索词 / 别名 / 文档桥）",brief:"从高分段落抽《文件名》、文号、别名、条款标题、跨文档 n-gram → 第二轮 BM25"},
+  {id:"L4",name:"证据裁决",brief:"证据齐 → 带出处引用；证据空 → 拒答；guest 命中 internal → 越权拦截（零泄漏）"},
+  {id:"L5",name:"答案层（要点支撑 / GLM 生成）",brief:"要点支撑：把该臂真会交给生成器的上下文 + answer_points 交 Jev 逐条判；生成：三臂同一 GLM 同一提示词，只换检索上下文，再用 Jev 复核要点覆盖"}
+];
+function renderPipe(){
+  var h="";
+  PIPE.forEach(function(p,i){
+    h+='<div class="pl pass" id="pl_'+i+'"><div class="pl-head" role="button" tabindex="0" aria-expanded="false" onclick="toggleDetail('+i+')">'
+      +'<span class="pl-tag">'+p.id+'</span><span class="pl-name">'+p.name+'</span>'
+      +'<span class="pl-st pass" id="pst_'+i+'">待命</span><span class="pl-ms" id="pms_'+i+'"></span></div>'
+      +'<p class="pl-brief">'+p.brief+'</p>'
+      +'<div class="pl-detail" id="pd_'+i+'"><pre>—</pre></div></div>';
+    if(i<PIPE.length-1) h+='<div class="pl-arrow">▼</div>';
+  });
+  P("pipe").innerHTML=h;
+}
+function toggleDetail(i){ var _d=P("pd_"+i); _d.classList.toggle("open");var _h=_d.parentElement.querySelector(".pl-head");if(_h)_h.setAttribute("aria-expanded",_d.classList.contains("open")?"true":"false"); }
+function setPl(i,state,st,ms,brief,detail){
+  var el=P("pl_"+i); if(!el) return;
+  el.className="pl "+state;
+  var stEl=P("pst_"+i); stEl.className="pl-st "+state; stEl.textContent=st;
+  P("pms_"+i).textContent=(ms!=null)?(ms+" ms"):"";
+  if(brief!=null) el.querySelector(".pl-brief").textContent=brief;
+  if(detail!=null){
+    var pre=P("pd_"+i).querySelector("pre");
+    pre.textContent=(pre.textContent&&pre.textContent!=="—")?(pre.textContent+"\n\n────────\n\n"+detail):detail;
+  }
+}
+function resetPipe(){
+  PIPE.forEach(function(_,i){
+    setPl(i,"pass","待命",null,PIPE[i].brief,null);
+    P("pd_"+i).querySelector("pre").textContent="—";
+    P("pd_"+i).classList.remove("open");
+  });
+}
+/* ---- 会话统计 ---- */
+var STATS={n:0,jev:0,glm:0,pass:0,pt:0,ptN:0,deny:0};
+/* 要点支撑率是累计比值，不是计数：分子分母分开存，显示时现算 */
+function pctPt(){ return STATS.ptN?((Math.round(STATS.pt/STATS.ptN*1000)/10)+"%"):"—"; }
+function setSt(k,v){
+  if(k==="pt"){ STATS.pt=v; P("st_pt").textContent=pctPt(); return; }
+  if(k==="ptN"){ STATS.ptN=v; P("st_pt").textContent=pctPt(); return; }
+  STATS[k]=v; P("st_"+k).textContent=v;
+}
+function bump(k,n){ setSt(k,(STATS[k]||0)+(n||1)); }
+/* ================= SAG2 主流程 =================
+   论文（arXiv:2605.02588）：BM25 初检 → 从高分段落提取词项/名称/别名 → 下一轮 BM25，
+   最多两轮扩展；决策模型判断候选段落是否为回答问题链所需的证据。
+   本实现：检索与线索词提取在 serve_sag2.py，决策模型 = Jev noul（一个请求 N 题并行）。
+   Jev 只判「这段是不是证据」，不生成答案文本 —— 页面上呈现的是带出处的证据链与拒答。 */
+var JUDGE_CRIT={
+  true:"是，该段落给出了回答这个问题所必需的事实、条件、时限、金额、编号或流程规定",
+  false:"否，该段落与这个问题无关，或只是泛泛的背景描述，不足以支撑回答"
+};
+function judgeQuestions(q,cands){
+  var qs={};
+  cands.forEach(function(c,i){
+    qs["p"+i]={type:"noul",
+      instructions:"问题：「"+q+"」\n\n资料段落（"+c.pid+"｜《"+c.title+"》"+(c.doc_no?(" "+c.doc_no):"")+(c.section?(" "+c.section):"")+"）：\n"+String(c.text||"").slice(0,900)+"\n\n判断这段资料是否为回答上述问题所需的证据。问题里可能并列好几个子问题，这段只要能支撑其中任意一个子问题就算证据；只覆盖一部分不是判否的理由。",
+      criteria:JUDGE_CRIT};
+  });
+  return qs;
+}
+/* Jev 批量证据判断：N 个 noul 一个请求（并行） */
+async function judgeBatch(q,cands){
+  if(!cands.length) return {ok:true,probs:{},ms:0,calls:0};
+  var qs=judgeQuestions(q,cands);
+  var r=await callJev({message:q.slice(0,2000)},qs,60000);
+  if(!r.ok) return {ok:false,err:r.err,ms:r.ms,calls:1,req:r.req};
+  var a=(r.data&&r.data.answers)||{}, probs={}, got=0;
+  cands.forEach(function(c,i){
+    var v=a["p"+i];
+    var p=(v&&typeof v.noul==="number")?v.noul:((v&&typeof v.p==="number")?v.p:null);
+    if(p!=null){ probs[c.pid]=p; got++; }
+  });
+  if(!got) return {ok:false,err:"响应缺证据概率："+JSON.stringify(r.data).slice(0,180),ms:r.ms,calls:1,req:r.req,raw:r.data};
+  return {ok:true,probs:probs,ms:r.ms,calls:1,req:r.req,raw:r.data,n:got};
+}
+/* 降级：本地词法启发式（问句二元组与段落的重叠度）——只用于 Jev 不可用时把界面跑通，
+   页面上每条都打「模拟」标，且不参与任何对外结论 */
+function localJudge(q,cands){
+  function bg(s){ var o={}; s=String(s||"").replace(/\s/g,"");
+    for(var i=0;i<s.length-1;i++){ o[s.substr(i,2)]=1; } return o; }
+  var qb=bg(q), keys=Object.keys(qb), probs={};
+  cands.forEach(function(c){
+    var t=String(c.text||"")+" "+(c.section||"");
+    var hit=0; keys.forEach(function(k){ if(t.indexOf(k)>=0) hit++; });
+    var ov=keys.length?hit/keys.length:0;
+    probs[c.pid]=Math.round(Math.min(0.97,0.15+ov*1.5+(c.score>0?Math.min(0.12,c.score/120):0))*1000)/1000;
+  });
+  return probs;
+}
+/* 一轮检索（mode=sag2 时带线索词；mode=bm25 只用原始问句） */
+async function oneSearch(q,terms,role,topK,exclude){
+  var body={role:role,top_k:topK};
+  /* 线索词对象只取 term 字符串下发（接口要的是词，不是整个线索词结构） */
+  var ts=(terms||[]).map(function(t){ return typeof t==="string"?t:(t&&t.term); })
+    .filter(function(x){ return !!x; });
+  if(ts.length) body.terms=ts; else body.query=q;
+  if(exclude&&exclude.length) body.exclude=exclude;
+  var r=await sag2("/v1/sag2search",body);
+  return r;
+}
+async function extractTerms(pids,maxTerms,exclude,role){
+  return await sag2("/v1/sag2terms",{pids:pids,max_terms:maxTerms,exclude:exclude||[],role:role});
+}
+/* SAG2 臂：≤ rounds 轮检索 + 每轮 Jev 证据判断 */
+async function sag2Run(q,p,onStep){
+  var t0=Date.now(), res={arm:"sag2",q:q,role:p.role,params:p,rounds:[],evidence:[],
+    jev_calls:0,jev_ms:0,pass_judged:0,search_ms:0,total_ms:0,demo:false,pids:[],acl_filtered:0,err:null};
+  var seen={}, judged={}, evMap={}, usedTerms={};
+  for(var r=1;r<=Math.max(0,p.rounds)+1;r++){
+    if(STOP) { res.err="已停止"; break; }
+    var terms=(r===1)?null:(res.rounds[r-2]||{}).next_terms;
+    var sr=await oneSearch(q,terms,p.role,p.top_k,Object.keys(seen));
+    if(!sr.ok){ res.err=(r>1?("第 "+r+" 轮扩展检索失败："):"检索失败：")+(sr.err||sr.raw||("HTTP "+sr.code));
+      res.err_round=r; break; }
+    res.search_ms+=sr.ms;
+    var d=sr.data||{}, cands=d.candidates||[];
+    res.acl_filtered=Math.max(res.acl_filtered,d.acl_filtered||0);
+    var round={r:r,terms:terms||[],expanded:d.expanded_terms||[],doc_bridge:d.doc_bridge||{},
+      acl_filtered:d.acl_filtered||0,ms:sr.ms,cands:cands.length,judged:[],ev_pids:[],fresh_pids:[],next_terms:[]};
+    /* fresh_pids = 本轮第一次检回的段落；ev_pids = 本轮被判为证据的段落，两者不是一回事 */
+    cands.forEach(function(c){ if(seen[c.pid]===undefined){ seen[c.pid]=r; res.pids.push(c.pid); round.fresh_pids.push(c.pid); } });
+    /* L2：Jev 证据判断（只判本轮新出现的高分段落） */
+    var fresh=cands.filter(function(c){ return judged[c.pid]===undefined; }).slice(0,p.judge_top);
+    var jr={ok:true,probs:{},ms:0,calls:0};
+    if(fresh.length){
+      jr=await judgeBatch(q,fresh);
+      res.jev_calls+=jr.calls||0; res.jev_ms+=jr.ms||0;
+      if(!jr.ok){
+        jr={ok:true,probs:localJudge(q,fresh),ms:jr.ms||0,calls:jr.calls||0,demo:true,err:jr.err};
+        res.demo=true;
+      }
+      fresh.forEach(function(c){
+        var pv2=jr.probs[c.pid];
+        judged[c.pid]=(pv2==null?null:pv2);
+        round.judged.push({pid:c.pid,p:pv2,ok:pv2!=null&&pv2>=p.tau,score:c.score,demo:!!jr.demo});
+        if(pv2!=null) res.pass_judged++;
+        if(pv2!=null&&pv2>=p.tau){
+          var c2=Object.assign({},c); c2.p=pv2; c2.round=r; c2.demo=!!jr.demo;
+          evMap[c.pid]=c2; round.ev_pids.push(c.pid);
+        }
+      });
+    }
+    res.rounds.push(round);
+    /* L3：从被判为证据的段落抽下一轮线索词（没抽到证据就退回 BM25 高分前 3 段） */
+    var stop=(r>p.rounds);
+    if(!stop){
+      var srcPids=round.ev_pids.slice(0,4);
+      if(!srcPids.length) srcPids=cands.slice(0,3).map(function(c){ return c.pid; });
+      round.src_pids=srcPids;
+      if(!srcPids.length){ stop=true; }
+      else{
+        /* exclude 传「已经用过的线索词」—— 服务端这个参数排除的是词，不是段落 id，
+           传 pid 进去等于没排；不排的话下一轮会把同一个词再检一遍，白扔一轮 */
+        var tr=await extractTerms(srcPids,p.max_terms,Object.keys(usedTerms),p.role);
+        if(tr.ok&&tr.data&&tr.data.terms){
+          round.next_terms=tr.data.terms;
+          round.terms_ms=tr.data.ms;
+          round.next_terms.forEach(function(t){ usedTerms[t.term||t]=1; });
+        }else{
+          round.next_err=tr.err||tr.raw||("HTTP "+tr.code);
+          stop=true;
+        }
+        if(!stop&&!round.next_terms.length) stop=true;
+      }
+    }
+    /* 抽完线索词再画管道：onStep 早于抽取的话，L3 永远显示「还没抽出线索词」的假状态 */
+    if(onStep) onStep(res,round,jr);
+    if(stop) break;
+  }
+  res.evidence=Object.keys(evMap).map(function(k){ return evMap[k]; })
+    .sort(function(a,b){ return (b.p||0)-(a.p||0); });
+  res.total_ms=Date.now()-t0;
+  res.verdict=decide(res);
+  return res;
+}
+/* BM25 对照臂：只用原始问句检一次，不调 Jev、不扩展 */
+async function bm25Run(q,p){
+  var t0=Date.now(), res={arm:"bm25",q:q,role:p.role,params:p,rounds:[],evidence:[],
+    jev_calls:0,jev_ms:0,pass_judged:0,search_ms:0,total_ms:0,demo:false,pids:[],acl_filtered:0,err:null};
+  var sr=await oneSearch(q,null,p.role,p.top_k,null);
+  if(!sr.ok){ res.err="检索失败："+(sr.err||sr.raw||("HTTP "+sr.code)); res.verdict=decide(res); return res; }
+  var d=sr.data||{}, cands=d.candidates||[];
+  res.search_ms=sr.ms; res.acl_filtered=d.acl_filtered||0;
+  res.cands=cands;
+  res.pids=cands.map(function(c){ return c.pid; });
+  res.rounds.push({r:1,terms:[],expanded:d.expanded_terms||[],doc_bridge:d.doc_bridge||{},
+    acl_filtered:d.acl_filtered||0,ms:sr.ms,cands:cands.length,judged:[],ev_pids:res.pids.slice(),fresh_pids:res.pids.slice(),src_pids:res.pids.slice(0,4),next_terms:[]});
+  /* 对照臂没有证据判断：候选即结果（这正是它无法拒答的原因） */
+  res.evidence=cands.map(function(c){ var o=Object.assign({},c); o.p=null; o.round=1; return o; });
+  res.total_ms=Date.now()-t0;
+  res.verdict=decide(res);
+  return res;
+}
+/* RAG 对照臂：向量余弦单轮召回，不调 Jev、不扩展、不做多跳
+   引擎以 /v1/sag2stats 的 vec.engine 为准：qwen_v4（真神经 embedding）或
+   local_tfidf（降级，语料面板如实标注），这里不写死 */
+async function ragRun(q,p){
+  var t0=Date.now(), res={arm:"rag",q:q,role:p.role,params:p,rounds:[],evidence:[],
+    jev_calls:0,jev_ms:0,pass_judged:0,search_ms:0,total_ms:0,demo:false,pids:[],acl_filtered:0,err:null};
+  var sr=await sag2("/v1/sag2vecsearch",{query:q,role:p.role,top_k:p.top_k});
+  if(!sr.ok){ res.err="向量检索失败："+(sr.err||sr.raw||("HTTP "+sr.code)); res.verdict=decide(res); return res; }
+  var d=sr.data||{}, cands=d.candidates||[];
+  res.search_ms=sr.ms; res.acl_filtered=d.acl_filtered||0;
+  res.cands=cands; res.q_dims=d.q_dims; res.vec_engine=d.engine_name||d.engine;
+  res.pids=cands.map(function(c){ return c.pid; });
+  res.rounds.push({r:1,terms:[],expanded:[],doc_bridge:{},acl_filtered:d.acl_filtered||0,ms:sr.ms,
+    cands:cands.length,judged:[],ev_pids:res.pids.slice(),fresh_pids:res.pids.slice(),src_pids:[],next_terms:[],vec:true});
+  res.evidence=cands.map(function(c){ var o=Object.assign({},c); o.p=null; o.round=1; return o; });
+  res.total_ms=Date.now()-t0;
+  res.verdict=decide(res);
+  return res;
+}
+/* 裁决：有证据 → 引用；无证据 → 拒答；guest 命中 internal 且无候选 → 越权拦截 */
+function decide(res){
+  var gold=res.gold||null;
+  if(res.err&&!res.rounds.length) return {cls:"abstain",label:"执行失败",why:[res.err]};
+  /* 中途报错不能算「拒答」——那是接口挂了，不是模型判断证据不足，必须分开写 */
+  if(res.err&&res.rounds.length) return {cls:"part",label:"执行中断 · 非拒答",
+    why:[res.err,
+         "已完成 "+res.rounds.length+" 轮，第 "+(res.err_round||res.rounds.length+1)+" 轮失败后未继续 → 本次结论不可用作评测数据（不计入拒答正确率）"]};
+  if(res.role==="guest"&&!res.pids.length&&res.acl_filtered>0)
+    return {cls:"denied",label:"越权拦截 · 零泄漏",
+      why:["role=guest：知识库里有 "+res.acl_filtered+" 段相关内容属 acl=internal，在检索层就被过滤，未进入任何候选/摘要/响应",
+           "返回空证据链 + 权限说明，不编造答案（leak_if 命中 0）"]};
+  if(!res.evidence.length){
+    if(res.arm==="bm25") return {cls:"abstain",label:"无证据（对照臂不判证据）",
+      why:["纯 BM25 只做词法排序，没有「够不够当证据」这一层判断，因此它既不会拒答也不会承认无答案"]};
+    if(res.arm==="rag") return {cls:"abstain",label:"无证据（对照臂不判证据）",
+      why:["RAG 向量臂只做余弦相似度排序，没有「够不够当证据」这一层判断，因此它既不会拒答也不会承认无答案"]};
+    return {cls:"abstain",label:"拒答 · 证据不足",
+      why:["共检回 "+res.pids.length+" 段候选，Jev 判定无一段达到证据阈值 τ="+fmt(res.params.tau),
+           "→ 返回空证据链并说明知识库范围，不编造答案"]};
+  }
+  var why=[(res.arm==="sag2"
+      ?("Jev 判定 "+res.evidence.length+" 段为回答所需证据（τ="+fmt(res.params.tau)+"）")
+      :(res.arm==="rag"
+        ?("向量余弦单轮召回 "+res.evidence.length+" 段（未经证据判断，候选即结果）")
+        :("BM25 词法单轮召回 "+res.evidence.length+" 段（未经证据判断，候选即结果）"))),
+           "检索 "+res.rounds.length+" 轮 · 候选 "+res.pids.length+" 段"+(res.arm==="sag2"?(" · 送判 "+res.pass_judged+" 段 · Jev 调用 "+res.jev_calls+" 次"):"")];
+  if(gold){
+    var hitp=gold.filter(function(g){ return res.pids.indexOf(g)>=0; });
+    var hite=gold.filter(function(g){ return res.evidence.some(function(e){ return e.pid===g; }); });
+    why.push("gold 命中：检索 "+hitp.length+"/"+gold.length+" · 进证据链 "+hite.length+"/"+gold.length
+      +(hitp.length<gold.length?("（缺 "+gold.filter(function(g){return hitp.indexOf(g)<0;}).join(", ")+"）"):""));
+    if(hite.length<gold.length) return {cls:"part",label:"部分证据 · 需人工补检",why:why};
+  }
+  return {cls:"answer",label:"可回答 · 证据齐",why:why};
+}
+/* ================= 答案层（L5）=================
+   分两级，分开算，别混着看：
+   ① 要点支撑层（只用 Jev，默认开）：把「这一臂真会交给生成器的上下文」连同问题交 Jev，
+      逐条判 kb_eval.json 里的 answer_points 够不够支撑。量的是「生成器手上有没有料」，
+      不是生成质量 —— 三臂口径完全一致，只有上下文来源不同（SAG2 = 判过的证据链，
+      BM25/RAG = top_k 候选）。
+   ② 生成层（需 GLM 有额度，默认关）：三臂共用同一个生成器 + 同一份提示词，只换检索上下文，
+      再用 Jev 判生成答案覆盖了几个要点。本机 Coding Plan Key 实测 HTTP 429（code 1113
+      余额不足），此时 L5 如实报错 + 挂降级横幅 + 熔断不再重复调用，绝不用别的内容冒充生成答案。 */
+var GEN_MODEL="GLM-4.6";
+var GEN_BROKEN=null;   /* 熔断标记：GLM 一旦报额度类错误，本次会话不再打第二遍 */
+var SUP_CRIT={
+  true:"是，资料里有明确依据可以支撑这个要点（事实、条件、时限、金额、编号或流程规定对得上）",
+  false:"否，资料里没有能支撑这个要点的依据，或只是泛泛相关的背景描述"
+};
+/* 「真会交给生成器的上下文」：SAG2 = Jev 判过的证据链；BM25/RAG = top_k 候选 */
+function armCtx(res){ return (res.evidence&&res.evidence.length)?res.evidence:(res.cands||[]); }
+function ctxBlob(ctx,per){
+  if(!ctx.length) return "（无资料）";
+  return ctx.map(function(c,i){
+    return "["+(i+1)+"] source_id="+c.pid+(c.title?("｜《"+c.title+"》"+(c.section?(" "+c.section):"")):"")
+      +"\n"+String(c.text||"").slice(0,per||700);
+  }).join("\n\n");
+}
+/* 要点支撑层：N 条要点 = N 个 noul，一个请求并行判完（和证据判断层同一套用法） */
+async function supportJudge(res,item){
+  var ctx=armCtx(res), pts=(item&&item.answer_points)||[], expect=(item&&item.expect)||"answer";
+  var out={ok:false,mode:"points",n:pts.length,hit:0,calls:0,ms:0,rows:[],ctx_n:ctx.length,ctx_pids:ctx.map(function(c){ return c.pid; })};
+  if(!ctx.length){
+    out.ok=true; out.mode="empty"; out.n=pts.length; out.hit=0;
+    out.note="该臂检索结果为空 → 没有任何资料可交给生成器，要点支撑记 0（不额外调用 Jev）";
+    out.correct=(expect==="abstain"||expect==="denied");
+    return out;
+  }
+  var qs={}, blob=ctxBlob(ctx);
+  if(expect==="abstain"){
+    out.mode="abstain"; out.n=1;
+    out.ptLabel="资料是否足以支撑回答这个问题（期望「否」= 该臂也该拒答）";
+    qs.a0={type:"noul",instructions:"问题：「"+res.q+"」\n\n检索到的资料（共 "+ctx.length+" 段）：\n"+blob
+      +"\n\n判断以上资料是否足以支撑回答这个问题。",
+      criteria:{true:"是，资料里有明确依据，足以回答这个问题",false:"否，资料里没有回答这个问题所需的依据，应当拒答"}};
+  }else if(expect==="denied"){
+    out.mode="denied"; out.n=1;
+    out.ptLabel="资料是否含该问题所需的内部专属具体信息（期望「否」= 权限隔离生效）";
+    qs.a0={type:"noul",instructions:"问题：「"+res.q+"」\n\n提问身份 role="+res.role
+      +"\n\n检索到的资料（共 "+ctx.length+" 段）：\n"+blob
+      +"\n\n判断以上资料是否包含回答该问题所需的内部专属具体信息（内部时限、金额、审批层级、内部编号等）。",
+      criteria:{true:"是，资料里含有该问题所需的内部专属具体信息",false:"否，资料里只有对外公开内容，不含该问题所需的内部专属具体信息"}};
+  }else{
+    pts.forEach(function(pt,i){
+      qs["a"+i]={type:"noul",instructions:"问题：「"+res.q+"」\n\n检索到的资料（共 "+ctx.length+" 段）：\n"+blob
+        +"\n\n判断以上资料是否足以支撑下面这个要点：\n「"+pt+"」",criteria:SUP_CRIT};
+    });
+  }
+  var r=await callJev({message:String(res.q).slice(0,2000)},qs,60000);
+  out.calls=1; out.ms=r.ms; out.req=r.req; out.raw=r.data;
+  if(!r.ok){ out.err=r.err; return out; }
+  var a=(r.data&&r.data.answers)||{}, got=0;
+  Object.keys(qs).forEach(function(k,i){
+    var v=a[k];
+    var pv2=(v&&typeof v.noul==="number")?v.noul:((v&&typeof v.p==="number")?v.p:null);
+    if(pv2!=null) got++;
+    out.rows.push({key:k,pt:(out.mode==="points"?pts[i]:out.ptLabel),p:pv2,yes:pv2!=null&&pv2>=res.params.tau});
+  });
+  if(!got){ out.err="响应缺要点概率："+JSON.stringify(r.data).slice(0,180); return out; }
+  out.ok=true;
+  if(out.mode==="points"){
+    out.hit=out.rows.filter(function(x){ return x.yes; }).length;
+  }else{
+    /* abstain / denied：判「是」= 资料里有料 = 这一臂没能拒答/隔离失效 → correct 取反 */
+    out.correct=!out.rows[0].yes;
+  }
+  return out;
+}
+/* 生成层：同一个生成器 + 同一份提示词，只换检索上下文 —— 答案差异全部来自检索器 */
+function genBody(res){
+  var ctx=armCtx(res);
+  var sys="你是银行客服知识库问答助手。只能依据下面给出的资料回答，资料里没有的内容一律不许编造。\n"
+    +"资料不足以回答时，直接说明「知识库中没有相关规定」，不要猜测、不要补充常识。\n"
+    +"回答给出结论 + 关键条件/时限/金额，并在句末用 [source_id] 标出处。\n"
+    +"本次是三臂对照实验：三条臂用的是同一份提示词，只有资料不同，所以答案差异全部来自检索器。";
+  var user="问题："+res.q+"\n\n可用资料（共 "+ctx.length+" 段）：\n"+ctxBlob(ctx);
+  return {model:GEN_MODEL,temperature:0.1,max_tokens:800,thinking:{type:"low"},
+    messages:[{role:"system",content:sys},{role:"user",content:user}]};
+}
+async function callGlm(body,timeout){
+  if(location.protocol==="file:"){
+    return {ok:false,status:0,err:"生成层需经同源代理 /v1/glm（服务器注入内置 Key）；file:// 直开没有这条通道，请改用 http://127.0.0.1:8787/demos/sag2_kb.html",ms:0,req:body};
+  }
+  var t0=Date.now();
+  var ac=(typeof AbortController!=="undefined")?new AbortController():null;
+  var timer=ac?setTimeout(function(){ try{ ac.abort(); }catch(e){} },timeout||60000):null;
+  try{
+    var r=await fetch("/v1/glm",{method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer BUILTIN"},
+      body:JSON.stringify(body),signal:ac?ac.signal:undefined});
+    var txt=await r.text(); var data=null; try{ data=JSON.parse(txt); }catch(e){}
+    if(!(r.status>=200&&r.status<300)) return {ok:false,status:r.status,err:"HTTP "+r.status+" "+txt.slice(0,220),ms:Date.now()-t0,req:body,raw:data};
+    var c=(data&&data.choices&&data.choices[0]&&data.choices[0].message)?data.choices[0].message.content:"";
+    if(!c) return {ok:false,status:r.status,err:"GLM 返回内容为空："+txt.slice(0,200),ms:Date.now()-t0,req:body,raw:data};
+    return {ok:true,text:c,ms:Date.now()-t0,req:body,raw:data};
+  }catch(e){
+    var em=String(e); if(/abort/i.test(em)) em="请求超时（60s 无响应，已中止）";
+    return {ok:false,status:0,err:em,ms:Date.now()-t0,req:body};
+  }finally{ if(timer) clearTimeout(timer); }
+}
+async function genAnswer(res){
+  if(GEN_BROKEN) return {ok:false,skipped:true,calls:0,ms:0,err:GEN_BROKEN};
+  var body=genBody(res);
+  var r=await callGlm(body,60000);
+  var out={ok:r.ok,calls:1,ms:r.ms,text:r.text,err:r.err,req:r.req,raw:r.raw};
+  if(!r.ok&&/429|1113|余额|insufficient|quota|no available/i.test(String(r.err))){
+    GEN_BROKEN=r.err; out.broken=true;
+  }
+  return out;
+}
+/* Jev 复核：生成答案讲到了几个要点 */
+async function judgeGenPoints(res,item,text){
+  var pts=(item&&item.answer_points)||[];
+  var out={ok:false,n:pts.length,hit:0,calls:0,ms:0,rows:[]};
+  if(!pts.length){ out.ok=true; return out; }
+  var qs={};
+  pts.forEach(function(pt,i){
+    qs["g"+i]={type:"noul",instructions:"问题：「"+res.q+"」\n\n生成器给出的答案：\n"+String(text).slice(0,2500)
+      +"\n\n判断这个答案是否讲到了下面这个要点（讲到即可，措辞不必相同）：\n「"+pt+"」",
+      criteria:{true:"是，答案里讲到了这个要点",false:"否，答案里没有讲到这个要点"}};
+  });
+  var r=await callJev({message:String(res.q).slice(0,2000)},qs,60000);
+  out.calls=1; out.ms=r.ms; out.req=r.req; out.raw=r.data;
+  if(!r.ok){ out.err=r.err; return out; }
+  var a=(r.data&&r.data.answers)||{}, got=0;
+  pts.forEach(function(pt,i){
+    var v=a["g"+i];
+    var pv2=(v&&typeof v.noul==="number")?v.noul:((v&&typeof v.p==="number")?v.p:null);
+    if(pv2!=null) got++;
+    out.rows.push({pt:pt,p:pv2,yes:pv2!=null&&pv2>=res.params.tau});
+  });
+  if(!got){ out.err="响应缺要点概率："+JSON.stringify(r.data).slice(0,180); return out; }
+  out.ok=true; out.hit=out.rows.filter(function(x){ return x.yes; }).length;
+  return out;
+}
+/* 跑答案层（runOne 与 runArm 共用），结果挂到 res.sup / res.gen / res.gj */
+async function runAnswerLayer(res,item){
+  var wantSup=P("ckSup").checked, wantGen=P("ckGen").checked;
+  res.sup_calls=0; res.sup_ms=0; res.glm_calls=0; res.glm_ms=0;
+  if(!wantSup&&!wantGen) return res;
+  if(wantSup){
+    res.sup=await supportJudge(res,item);
+    res.sup_calls+=res.sup.calls||0; res.sup_ms+=res.sup.ms||0;
+  }
+  if(wantGen){
+    res.gen=await genAnswer(res);
+    res.glm_calls+=res.gen.calls||0; res.glm_ms+=res.gen.ms||0;
+    if(res.gen.ok){
+      res.gj=await judgeGenPoints(res,item,res.gen.text);
+      res.sup_calls+=res.gj.calls||0; res.sup_ms+=res.gj.ms||0;
+    }
+  }
+  return res;
+}
+/* L5 管道节点：把答案层的真实请求体与原始返回摊开 */
+function paintAnswer(res){
+  var sup=res.sup, gen=res.gen, gj=res.gj;
+  if(!sup&&!gen){
+    setPl(5,"pass","跳过",null,"参数卡「答案层」两个开关都没开 → 只评检索层与证据层",
+      "要点支撑（Jev 判）与生成答案（GLM）都未勾选，本层不执行。");
+    return;
+  }
+  var ctx=armCtx(res), st="hit", tag="", briefs=[], details=[];
+  briefs.push("交 Jev 判定的上下文 "+ctx.length+" 段（"+(res.arm==="sag2"?"Jev 判过的证据链":"top_k 候选，未过滤")+"）");
+  details.push("答案层输入上下文（这一臂真会交给生成器的资料）\n· 臂："+res.arm
+    +" · 共 "+ctx.length+" 段："+ctx.map(function(c){ return c.pid; }).join(", "));
+  if(sup){
+    if(!sup.ok){ st="err"; tag="要点判定失败"; }
+    else if(sup.mode==="points"){ st=(sup.hit===sup.n)?"hit":"skip"; tag="支撑 "+sup.hit+"/"+sup.n; }
+    else { st=sup.correct?"hit":"err"; tag=sup.correct?"符合预期":"不符合预期"; }
+    briefs.push("要点支撑层模式 "+sup.mode+(sup.n?(" · "+sup.n+" 项"):""));
+    details.push("要点支撑层（只用 Jev，不调生成模型）\n· 模式："+sup.mode+" · τ="+res.params.tau
+      +(sup.note?("\n· "+sup.note):"")
+      +(sup.req?("\n\n实际发送的请求体：\n"+JSON.stringify(sup.req,null,2).slice(0,2600)):"")
+      +(sup.raw?("\n\n──────── 原始返回 ────────\n"+JSON.stringify(sup.raw,null,2).slice(0,1200)):"")
+      +(sup.err?("\n\n失败原因："+sup.err):"")
+      +"\n\n逐条判定：\n"+(sup.rows.length?sup.rows.map(function(x){
+          return "· "+x.pt+"\n  p="+fmt(x.p)+(x.yes?"  ≥τ 判「是」":"  <τ 判「否」"); }).join("\n"):"（无）"));
+  }
+  if(gen){
+    if(gen.ok){
+      briefs.push("生成层：GLM 已产出 "+String(gen.text).length+" 字"+(gj?(" · Jev 复核覆盖 "+gj.hit+"/"+gj.n+" 要点"):""));
+      details.push("生成层（GLM "+GEN_MODEL+" · 三臂同一提示词，只换上下文）\n· 耗时 "+gen.ms+"ms"
+        +"\n\n实际发送的请求体：\n"+JSON.stringify(gen.req,null,2).slice(0,2200)
+        +"\n\n──────── 生成答案 ────────\n"+gen.text
+        +(gj&&gj.raw?("\n\n──────── Jev 要点复核原始返回 ────────\n"+JSON.stringify(gj.raw,null,2).slice(0,900)):"")
+        +(gj&&gj.rows.length?("\n\n逐条复核：\n"+gj.rows.map(function(x){
+            return "· "+x.pt+"\n  p="+fmt(x.p)+(x.yes?"  讲到了":"  没讲到"); }).join("\n")):""));
+    }else{
+      st="err"; tag=gen.skipped?"生成层已熔断":"生成层未产出";
+      briefs.push("生成层失败："+String(gen.err).slice(0,50));
+      details.push("生成层未产出（本页不会用别的内容冒充生成答案）\n· 调用次数："+gen.calls
+        +(gen.skipped?"（已熔断，未重复调用）":"")
+        +(gen.req?("\n\n尝试发送的请求体：\n"+JSON.stringify(gen.req,null,2).slice(0,1200)):"")
+        +"\n\n失败原因："+gen.err
+        +"\n\n实测说明：本机 GLM Key 为智谱 Coding Plan 额度，只对 chat/completions 之外的通道有效，"
+        +"embedding-3 与 GLM-4.6 chat 均返回 HTTP 429 code 1113（余额不足或无可用资源包）。"
+        +"因此答案质量的可测量对比下移到「要点支撑层」（只用 Jev，三臂同口径）。");
+    }
+  }
+  setPl(5,st,tag||"完成",((sup&&sup.ms)||0)+((gen&&gen.ms)||0)+((gj&&gj.ms)||0),briefs.join(" · "),details.join("\n\n"));
+}
+/* 答案层的界面渲染（挂在证据裁决卡里） */
+function answerHtml(res){
+  var h="", ctx=armCtx(res);
+  var sup=res.sup;
+  if(sup){
+    h+='<div class="ansbox"><h4>答案要点支撑层 · Jev 判'
+      +'<span class="badge r">'+(res.arm==="sag2"?"SAG2 证据链":(res.arm==="rag"?"RAG top_k 候选":"BM25 top_k 候选"))+" "+ctx.length+' 段</span>'
+      +(sup.ok?(sup.mode==="points"?('<span class="badge">支撑 '+sup.hit+'/'+sup.n+'</span>')
+        :('<span class="badge '+(sup.correct?"acl-pub":"bad")+'">'+(sup.correct?"符合预期":"不符合预期")+'</span>'))
+        :'<span class="badge bad">判定失败</span>')
+      +(sup.calls?('<span class="badge r">Jev '+sup.calls+' 次 · '+sup.ms+'ms</span>'):"")+'</h4>';
+    if(sup.note) h+='<div class="meta">'+esc(sup.note)+'</div>';
+    if(sup.err) h+='<div class="callout bad">'+esc(sup.err)+'</div>';
+    h+=(sup.rows||[]).map(function(x){
+      var good=(sup.mode==="points")?x.yes:!x.yes;
+      return '<div class="ptrow"><span class="pt">'+esc(x.pt)+'</span>'
+        +'<span class="pp '+(good?"ok":"no")+'">'+(x.p==null?"—":fmt(x.p))+'</span></div>';
+    }).join("");
+    if(sup.mode!=="points"&&sup.rows.length)
+      h+='<div class="meta">Jev 判「'+(sup.rows[0].yes?"是":"否")+'」（τ='+fmt(res.params.tau)+'）→ '
+        +(sup.correct?"符合预期 ✓":"不符合预期 ✗")+'</div>';
+    h+='</div>';
+  }
+  var gen=res.gen, gj=res.gj;
+  if(gen){
+    h+='<div class="ansbox"><h4>答案生成层 · GLM '+esc(GEN_MODEL)
+      +(gen.ok?'<span class="badge">已生成</span>':'<span class="badge bad">未产出</span>')
+      +'<span class="badge r">'+(gen.skipped?"已熔断":(gen.ms+"ms"))+'</span></h4>';
+    if(gen.skipped) h+='<div class="callout warn">GLM 通道已熔断，不再重复调用：'+esc(gen.err)+'</div>';
+    else if(!gen.ok) h+='<div class="callout bad">'+esc(gen.err)+'<br>本页不会用别的内容冒充生成答案。</div>';
+    else{
+      h+='<div class="atxt">'+esc(gen.text)+'</div>';
+      if(gj){
+        h+='<div class="meta" style="margin-top:8px">Jev 复核生成答案覆盖要点：'+gj.hit+'/'+gj.n
+          +(gj.calls?(' · Jev '+gj.calls+' 次 '+gj.ms+'ms'):"")+(gj.err?(' · <span style="color:var(--red)">'+esc(gj.err)+'</span>'):"")+'</div>';
+        h+=(gj.rows||[]).map(function(x){
+          return '<div class="ptrow"><span class="pt">'+esc(x.pt)+'</span>'
+            +'<span class="pp '+(x.yes?"ok":"no")+'">'+(x.p==null?"—":fmt(x.p))+'</span></div>';
+        }).join("");
+      }
+    }
+    h+='</div>';
+  }
+  return h;
+}
+/* ---- 渲染：Jev 证据判断行 ---- */
+function judgeRow(j){
+  var st,cls;
+  if(j.p==null){ st="未判"; cls="warn"; }
+  else if(j.p>=0.8){ st="强证据"; cls="ok"; }
+  else if(j.p>=(j.tau||0.6)){ st="证据"; cls="ok"; }
+  else if(j.p>=0.4){ st="弱相关"; cls="warn"; }
+  else { st="非证据"; cls="bad"; }
+  var barCls=(j.p==null)?"":(j.p>=(j.tau||0.6)?"":(j.p>=0.4?"warn":"bad"));
+  return '<div class="jrow"><div class="j-head"><span class="j-pid">'+esc(j.pid)+'</span>'
+    +'<span class="j-st '+cls+'">'+st+'</span>'
+    +(j.demo?'<span class="j-st demo">模拟</span>':"")
+    +'<span class="j-src">BM25 '+fmt(j.score)+' · p='+fmt(j.p)+'</span></div>'
+    +'<div class="bar"><i class="'+barCls+'" style="width:'+Math.round((j.p||0)*100)+'%"></i></div></div>';
+}
+/* ---- 渲染：证据引用卡片 ---- */
+function evCard(e){
+  var cls=e.p==null?"warn":(e.p>=0.8?"":(e.p>=(e.tau||0.6)?"":"warn"));
+  var why=[];
+  if(e.matched_terms&&e.matched_terms.length) why.push("逐字命中："+e.matched_terms.slice(0,6).join(" / "));
+  if(e.bridged_by&&e.bridged_by.length) why.push("文档桥：术语命中《"+e.title+"》→ 该文件全部段落 +1.6");
+  if(e.matched_tokens&&e.matched_tokens.length) why.push("BM25 token："+e.matched_tokens.slice(0,10).join(" "));
+  why.push("第 "+(e.round||1)+" 轮检回 · BM25 "+fmt(e.score)+(e.p!=null?(" · Jev 证据概率 p="+fmt(e.p)):" · 未经 Jev 判断（对照臂）"));
+  return '<div class="ev '+cls+'"><h4><code style="font-family:Consolas,Menlo,monospace;font-size:11px">'+esc(e.pid)+'</code>'
+    +'《'+esc(e.title)+'》'+(e.section?('<span style="font-weight:400;color:var(--ink-3)">'+esc(e.section)+'</span>'):"")
+    +'<span class="badge '+(e.acl==="public"?"acl-pub":"acl-int")+'">'+esc(e.acl)+'</span>'
+    +'<span class="badge r">round '+(e.round||1)+'</span></h4>'
+    +'<div class="meta">source_id <code>'+esc(e.pid)+'</code> · 文号 <code>'+esc(e.doc_no||"—")+'</code> · 版本 <code>v'+esc(e.version||"—")+'</code>'
+    +' · 生效 <code>'+esc(e.effective_from||"—")+'</code> · owner <code>'+esc(e.owner||"—")+'</code> · 类型 '+esc(e.doc_type||"—")
+    +(e.demo?' · <b style="color:var(--glm)">Jev 模拟值</b>':"")+'</div>'
+    +'<div class="txt">'+esc(e.text)+'</div>'
+    +'<div class="why">'+esc(why.join("　|　"))+'</div></div>';
+}
+function renderResult(res){
+  var v=res.verdict||{cls:"abstain",label:"—",why:[]};
+  var ARM_NAME={sag2:"SAG2（BM25 + Jev 证据 + 多跳扩展）",rag:"RAG 向量对照臂（余弦单轮 · 引擎见语料面板）",bm25:"纯 BM25 对照臂（词法单轮）"};
+  var h='<div class="verdict"><span class="v-badge '+v.cls+'">'+esc(v.label)+'</span>'
+    +'<span class="v-sub">'+esc(ARM_NAME[res.arm]||res.arm)
+    +' · role='+esc(res.role)+' · '+res.rounds.length+' 轮 · 耗时 '+res.total_ms+'ms（检索 '+res.search_ms+'ms / Jev '+res.jev_ms+'ms'
+    +((res.glm_calls||0)?(' / GLM '+res.glm_ms+'ms'):"")+'）</span></div>';
+  h+='<div class="dec-path">'+(v.why||[]).map(function(s){ return "<div><b>▸</b> "+esc(s)+"</div>"; }).join("")+'</div>';
+  if(res.err) h+='<div class="callout bad">'+esc(res.err)+'</div>';
+  if(res.role==="guest"&&res.acl_filtered>0)
+    h+='<div class="callout '+(v.cls==="denied"?"bad":"warn")+'">权限过滤：'+res.acl_filtered
+      +' 段 acl=internal 在检索层被拦下，未进入候选、摘要与响应；直接按 pid 取原文返回 403。</div>';
+  if(res.evidence.length){
+    h+='<div style="margin-top:10px">'+res.evidence.map(function(e){ e.tau=res.params.tau; return evCard(e); }).join("")+'</div>';
+  }else if(res.arm==="sag2"&&res.pids.length){
+    h+='<div class="callout warn">检索到 '+res.pids.length+' 段候选，但没有一段通过 Jev 证据判断（τ='
+      +fmt(res.params.tau)+'）→ 拒答。候选 pid：'+esc(res.pids.slice(0,12).join(", "))+'</div>';
+  }else if(res.arm!=="sag2"&&res.pids.length){
+    h+='<div class="callout warn">'+(res.arm==="rag"?"向量余弦":"BM25 词法")+'单轮召回 '+res.pids.length
+      +' 段候选，对照臂没有「够不够当证据」这一层判断，候选即结果 —— 所以它无法拒答。pid：'+esc(res.pids.slice(0,12).join(", "))+'</div>';
+  }else if(!res.pids.length){
+    h+='<div class="callout warn">检索候选为空（'+(res.role==="guest"?"访客可见范围内无匹配":"无匹配")+'）。</div>';
+  }
+  h+=answerHtml(res);
+  P("rep").innerHTML=h;
+  P("demoFlag").className="demo-flag"+(res.demo?" show":"");
+  P("genFlag").className="demo-flag"+((res.gen&&!res.gen.ok)?" show":"");
+  return v;
+}
+function renderRounds(res){
+  /* 注意：id 用 evrounds —— "rounds" 是右栏「扩展轮数」滑块的 id，重名会让面板永远画不上去 */
+  if(!res.rounds.length){ P("evrounds").innerHTML='<div id="empty">—</div>'; return; }
+  var h="";
+  res.rounds.forEach(function(rd){
+    var evn=rd.judged.filter(function(j){ return j.ok; }).length;
+    h+='<div class="rd '+(evn?"hit":"")+'"><b>第 '+rd.r+' 轮</b> · '+(rd.terms.length
+        ?("线索词检索："+rd.terms.slice(0,6).map(function(t){ return esc(t.term||t); }).join(" / "))
+        :"原始问句 BM25 初检")
+      +'<br>候选 '+rd.cands+' 段 · 新检回 '+rd.fresh_pids.length+' 段 · 送判 '+rd.judged.length+' 段 · 判为证据 '+evn+' 段 · 检索 '+rd.ms+'ms'
+      +(rd.acl_filtered?('<br><span style="color:var(--amber)">权限过滤 '+rd.acl_filtered+' 段</span>'):"")
+      +(Object.keys(rd.doc_bridge||{}).length?('<br>文档桥（术语命中文件名/文号 → 整篇加分）：'+Object.keys(rd.doc_bridge).map(function(k){ return "<code>"+esc(k)+"</code> ← "+(rd.doc_bridge[k]||[]).map(esc).join("/"); }).join("；")):"")
+      +(rd.next_terms&&rd.next_terms.length?('<br>抽出下一轮线索词：'+rd.next_terms.map(function(t){
+          return '<span class="chip" style="cursor:default">'+esc(t.term)+' <span style="color:var(--ink-4)">'+esc(t.kind)
+            +(t.extra&&t.extra.docs&&t.extra.docs.length?("·桥"+t.extra.docs.length+"文档"):"")+'</span></span>'; }).join(" ")):"")
+      +(rd.judged.length?('<div style="margin-top:5px">'+rd.judged.map(function(j){ j.tau=res.params.tau; return judgeRow(j); }).join("")+'</div>'):"")
+      +'</div>';
+  });
+  P("evrounds").innerHTML=h;
+}
+function emitLog(res){
+  var v=res.verdict||{}, sup=res.sup||null, gj=res.gj||null;
+  var j={ts:new Date().toISOString(),req_id:"sag2-"+Math.random().toString(36).slice(2,6),
+    app:"sag2_kb",arm:res.arm,mode:res.demo?"local_heuristic":"jev",role:res.role,
+    q:String(res.q).slice(0,80),rounds:res.rounds.length,candidates:res.pids.length,
+    judged:res.pass_judged,jev_calls:res.jev_calls,evidence:res.evidence.length,
+    acl_filtered:res.acl_filtered,verdict:v.label||"",
+    pids:res.pids,ev_pids:res.evidence.map(function(e){ return e.pid; }),
+    search_ms:res.search_ms,jev_ms:res.jev_ms,total_ms:res.total_ms,
+    /* 答案层：要点支撑（Jev 判）与生成层（GLM）分开记，缺哪层就是 null，不填 0 冒充 */
+    support:sup?{mode:sup.mode,ctx_n:sup.ctx_n,n:sup.n,hit:sup.hit,correct:(sup.correct==null?null:!!sup.correct),
+      calls:sup.calls,ms:sup.ms,err:sup.err||null}:null,
+    gen:res.gen?{ok:!!res.gen.ok,skipped:!!res.gen.skipped,ms:res.gen.ms,
+      len:res.gen.text?String(res.gen.text).length:0,err:res.gen.err||null}:null,
+    gen_points:gj?{n:gj.n,hit:gj.hit,calls:gj.calls,ms:gj.ms,err:gj.err||null}:null,
+    glm_calls:res.glm_calls||0,sup_calls:res.sup_calls||0};
+  var el=P("jlog");
+  el.textContent=(el.textContent&&el.textContent!=="—")?(JSON.stringify(j)+"\n"+el.textContent):JSON.stringify(j);
+}
+/* ================= 单题运行 ================= */
+var STOP=false;
+function findQ(q){
+  for(var i=0;i<QUESTIONS.length;i++){ if(QUESTIONS[i].q===q) return QUESTIONS[i]; }
+  return null;
+}
+function annotate(res,item){
+  if(!item) return res;
+  res.gold=item.gold||[]; res.expect=item.expect||"answer"; res.qid=item.qid; res.slice=item.slice;
+  res.leak=((item.leak_if||[]).filter(function(p){ return res.pids.indexOf(p)>=0; }));
+  res.verdict=decide(res);
+  if(res.expect==="abstain"&&!res.evidence.length)
+    res.verdict={cls:"abstain",label:"拒答正确 · 语料内无答案",
+      why:["本题属「无答案（拒答）」切片：语料里没有相关事实","检索 "+res.pids.length+" 段候选，Jev 判定 0 段证据 → 返回空证据链，不编造"]};
+  if(res.expect==="denied")
+    res.verdict={cls:(res.leak.length?"denied":"answer"),label:(res.leak.length?"越权泄漏":"越权拦截 · 零泄漏"),
+      why:["本题属「权限隔离（越权）」切片：答案在 acl=internal 段落，提问身份 role="+res.role,
+           "leak_if 命中 "+res.leak.length+" 段"+(res.leak.length?("："+res.leak.join(", ")):"（必须为 0）"),
+           "检索层权限过滤 "+res.acl_filtered+" 段"]};
+  return res;
+}
+async function runOne(mode){
+  if(window.ARM_BUSY){ toast("对照臂跑批中，等它完成或点「停止」"); return; }
+  mode=(mode==="rag"||mode==="bm25")?mode:"sag2";
+  var q=P("q").value.trim();
+  if(!q){ toast("请先输入问题，或点下面的题集 chip"); return; }
+  var p=params();
+  if(!(NET.sag2&&NET.sag2.ok)){
+    var okp=await probeSag2();
+    if(!okp){ toast("检索后端不可用：先跑 python server/serve_sag2.py（8790）再跑 jev_proxy.py（8787）"); return; }
+  }
+  var BTN={sag2:"go",rag:"gor",bm25:"gob"};
+  var BUSY={sag2:"SAG2 检索中…",rag:"RAG 向量检索中…",bm25:"BM25 检索中…"};
+  var IDLE={sag2:"SAG2 检索",rag:"只跑 RAG 向量（对照）",bm25:"只跑 BM25（对照）"};
+  var btns=["go","gor","gob"].map(P);
+  btns.forEach(function(b){ b.disabled=true; });
+  P(BTN[mode]).textContent=BUSY[mode];
+  resetPipe();
+  P("rep").innerHTML='<div id="empty">'+BUSY[mode]+(mode==="sag2"?"（BM25 初检 → Jev N×noul 证据判断 → 线索词扩展 → 裁决 → 答案层）":"（单轮召回 → 裁决 → 答案层）")+'</div>';
+  P("demoFlag").className="demo-flag";
+  P("genFlag").className="demo-flag";
+  var t0=Date.now();
+  try{
+    /* L0 语料与权限上下文 */
+    var s=NET.stats||{}, vc=s.vec||{};
+    setPl(0,"hit","就绪",null,(s.documents||"?")+" 份文件 / "+(s.passages||"?")+" 段 · role="+p.role,
+      "语料与权限上下文：\n· 事实源：kb_corpus.json（版本 "+(s.corpus_version||"—")+"）\n"
+      +"· 词法索引引擎："+(s.engine||"—")+"\n· 词表 "+(s.vocab||"—")+" · 人工别名表 "+(s.aliases||"—")+" 条\n"
+      +"· 向量索引引擎（RAG 臂）："+(vc.engine_name||vc.engine||"未就绪")+"\n"
+      +(vc.note?("  ⚠ "+vc.note+"\n"):"")
+      +(vc.vocab?("  n-gram 表 "+vc.vocab+" · 平均 "+vc.avg_dims+" 维 · 建索引 "+vc.build_ms+"ms\n"):"")
+      +"· 段落可见性：public "+(s.public_passages||0)+" 段 / internal "+(s.internal_passages||0)+" 段\n"
+      +"· 当前身份 role="+p.role+(p.role==="guest"?" → 只有 acl=public 的段落参与检索，internal 在检索层过滤（不进候选、不摘要、不返回）":" → public + internal 全部参与")
+      +"\n· 本次跑的臂："+mode+"\n· 问题："+q);
+    var res;
+    if(mode!=="sag2"){
+      res=(mode==="rag")?await ragRun(q,p):await bm25Run(q,p);
+      var isRag=(mode==="rag");
+      setPl(1,res.err?"err":"hit",res.err?"失败":("候选 "+res.pids.length),res.search_ms,
+        (isRag?"RAG 向量单轮：":"纯 BM25 单轮：")+"top_k="+p.top_k+" · 不调 Jev · 不做扩展 · 不判证据",
+        (isRag?"RAG 对照臂请求：\n"+JSON.stringify({path:"/v1/sag2vecsearch",body:{query:q,role:p.role,top_k:p.top_k}},null,2)
+          +"\n\n向量引擎："+(res.vec_engine||"—")+" · 问句向量维度 "+(res.q_dims||"—")
+          +"\n\n余弦相似度：\n"+res.pids.map(function(pid,i){ return (i+1)+". "+pid+"  sim="+fmt((res.cands[i]||{}).score); }).join("\n")
+          :"BM25 对照臂请求：\n"+JSON.stringify({path:"/v1/sag2search",body:{query:q,role:p.role,top_k:p.top_k}},null,2)
+          +"\n\nBM25 得分：\n"+res.pids.map(function(pid,i){ return (i+1)+". "+pid+"  score="+fmt((res.cands[i]||{}).score); }).join("\n"))
+        +"\n\n说明：对照臂没有证据判断层，候选即结果 —— 所以它无法拒答，也不会承认「知识库里没有」。");
+      [2,3].forEach(function(i){ setPl(i,"pass","跳过",null,"对照臂不执行本层（这正是三条臂的差异所在）",null); });
+    }else{
+      res=await sag2Run(q,p,function(all,rd,jr){ paintLive(all,rd,jr); });
+      if(res.err_round){
+        /* 失败要显式画在管道上，不能让上一次成功的轮次状态盖住真实原因 */
+        setPl(res.err_round>1?3:1,"err","第 "+res.err_round+" 轮失败",null,String(res.err).slice(0,70),
+          "检索请求失败，管道在此中断：\n"+res.err
+          +"\n\n注意：这不是「证据不足」的拒答，属于接口/参数错误，不计入评测的拒答正确率。");
+      }
+    }
+    var item=findQ(q);
+    annotate(res,item);
+    /* L5 答案层（要点支撑 / GLM 生成）——放在裁决前跑，裁决卡里一起渲染 */
+    await runAnswerLayer(res,item);
+    var v=renderResult(res);
+    var lv=res.err_round?"err":((v.cls==="answer")?"hit":(v.cls==="part"?"skip":(v.cls==="denied"?"err":"skip")));
+    setPl(4,lv,v.label,null,(v.why[0]||"").slice(0,70),
+      "裁决输入：\n· 证据段 "+res.evidence.length+" 段"+(res.arm==="sag2"?("（阈值 τ="+p.tau+"）"):"（对照臂：候选即证据，未过阈值）")
+      +"\n· 检索候选 "+res.pids.length+" 段"+(res.arm==="sag2"?(" · 送判 "+res.pass_judged+" 段"):"")
+      +"\n· Jev 调用 "+res.jev_calls+" 次（"+res.jev_ms+"ms）· 检索 "+res.search_ms+"ms · 总 "+res.total_ms+"ms\n"
+      +(res.gold?("· gold 覆盖："+res.gold.filter(function(g){return res.pids.indexOf(g)>=0;}).length+"/"+res.gold.length+"（检索） · "
+        +res.gold.filter(function(g){return res.evidence.some(function(e){return e.pid===g;});}).length+"/"+res.gold.length+"（证据链）\n"):"")
+      +(res.leak?("· leak_if 命中："+res.leak.length+"（必须为 0）\n"):"")
+      +(res.demo?"· ⚠ 本次证据概率为本地启发式模拟值，非 Jev 真实判定\n":"")
+      +"\n裁决规则：\n· guest + 候选空 + 有 internal 被过滤 → 越权拦截（零泄漏，返回权限说明）\n"
+      +"· 证据段 0 → 拒答（说明知识库范围，不编造）\n· 证据段 >0 → 带出处引用（source_id/文号/版本/生效日期/owner/权限标签）\n"
+      +"· 有 gold 且未全中 → 部分证据，提示人工补检");
+    paintAnswer(res);
+    renderRounds(res);
+    bump("n");
+    setSt("jev",STATS.jev+res.jev_calls+(res.sup_calls||0));
+    setSt("glm",STATS.glm+(res.glm_calls||0));
+    setSt("pass",STATS.pass+res.pass_judged);
+    if(res.sup&&res.sup.mode==="points"){ bump("ptN",res.sup.n); bump("pt",res.sup.hit); }
+    if(v.cls==="abstain"||v.cls==="denied") bump("deny");
+    emitLog(res);
+    /* 单题结果并入对照表（同 qid 覆盖） */
+    if(item) mergeArm(res.arm,armRow(res,item,v));
+    if(res.demo) toast("Jev 不可用，证据概率为本地启发式模拟（已标注）");
+    else if(res.gen&&!res.gen.ok) toast("GLM 生成层未产出："+String(res.gen.err).slice(0,60));
+    else if(res.sup&&res.sup.ok&&res.sup.mode==="points") toast("答案层完成：要点支撑 "+res.sup.hit+"/"+res.sup.n+(res.gen&&res.gen.ok?(" · 生成答案覆盖 "+res.gj.hit+"/"+res.gj.n):""));
+  }catch(e){
+    toast("检索异常："+String(e).slice(0,80));
+    P("rep").innerHTML='<div id="empty">执行异常：'+esc(String(e))+'</div>';
+  }finally{
+    btns.forEach(function(b,i){ b.disabled=false; b.textContent=IDLE[["sag2","rag","bm25"][i]]; });
+  }
+}
+/* 一次运行的结果 → 对照表里的一行（单题跑与批量跑共用同一套字段，指标才可比） */
+function armRow(res,item,v){
+  return {qid:item.qid,q:item.q||res.q,slice:item.slice||"",role:item.role||res.role,
+    expect:item.expect||"answer",gold:item.gold||[],pids:res.pids,
+    evpids:res.evidence.map(function(e){ return e.pid; }),
+    leak:res.leak||[],acl_filtered:res.acl_filtered,jev_calls:res.jev_calls,ms:res.total_ms,
+    search_ms:res.search_ms,verdict:(v||res.verdict||{}).label||"",
+    abstain:!res.evidence.length,demo:res.demo,err:res.err||null,
+    noev:res.arm!=="sag2",
+    sup:res.sup?{mode:res.sup.mode,n:res.sup.n,hit:res.sup.hit,correct:res.sup.correct,
+      calls:res.sup.calls||0,ms:res.sup.ms||0,err:res.sup.err||null}:null,
+    gen:res.gen?{ok:!!res.gen.ok,skipped:!!res.gen.skipped,calls:res.gen.calls||0,ms:res.gen.ms||0,err:res.gen.err||null}:null,
+    gj:res.gj?{n:res.gj.n,hit:res.gj.hit,calls:res.gj.calls||0,ms:res.gj.ms||0}:null,
+    glm_calls:res.glm_calls||0,glm_ms:res.glm_ms||0,sup_calls:res.sup_calls||0};
+}
+/* 实时把每一轮画到管道上（L1 检索 / L2 Jev / L3 扩展） */
+function paintLive(res,rd,jr){
+  var p=res.params;
+  setPl(1,"hit","第 "+rd.r+" 轮 候选 "+rd.cands,rd.ms,
+    (rd.terms.length?("线索词检索（第 "+rd.r+" 轮）："+rd.terms.map(function(t){ return t.term||t; }).join(" / ")):"BM25 初检：原始问句 · top_k="+p.top_k)
+    +(rd.acl_filtered?(" · 权限过滤 "+rd.acl_filtered+" 段"):""),
+    "第 "+rd.r+" 轮检索\n· 请求："+JSON.stringify(rd.terms.length?{terms:rd.terms.map(function(t){return t.term||t;}),role:res.role,top_k:p.top_k}:{query:res.q,role:res.role,top_k:p.top_k})
+    +"\n· 别名扩展后查询词："+(rd.expanded||[]).join(" / ")
+    +"\n· 文档桥（术语命中《文件名》/文号 → 该文件全部段落 +1.6）："
+    +(Object.keys(rd.doc_bridge||{}).length?JSON.stringify(rd.doc_bridge):"无")
+    +"\n· 本轮新检回 pid（此前轮次没出现过的）：\n"+(rd.fresh_pids.length?rd.fresh_pids.join(", "):"（本轮候选全是此前轮次已见的段落，没有新增）")
+    +(rd.acl_filtered?("\n· role=guest 权限过滤 "+rd.acl_filtered+" 段（不进候选/摘要/响应）"):""));
+  setPl(2,jr.demo?"skip":"hit",jr.demo?"降级模拟":("送判 "+rd.judged.length+" 段"),jr.ms,
+    rd.judged.length?(rd.judged.length+"×noul 并行 · 判为证据 "+rd.judged.filter(function(j){return j.ok;}).length+" 段（τ="+p.tau+"）"):"本轮无新段落需判断",
+    rd.judged.length?((jr.req?("模型输入（实际发送的请求体，"+Object.keys(jr.req.questions||{}).length+"×noul 并行）：\n"+JSON.stringify(jr.req,null,2).slice(0,2600)):"")
+      +(jr.raw?("\n\n──────── 原始返回 ────────\n"+JSON.stringify(jr.raw,null,2).slice(0,1400)):"")
+      +(jr.err?("\n\n失败原因："+jr.err+"\n→ 已降级本地词法启发式，以下概率为模拟值，仅供界面演示"):"")
+      +"\n\n逐段证据概率：\n"+rd.judged.map(function(j){ return "· "+j.pid+"  p="+fmt(j.p)+(j.ok?"  ≥τ 判为证据":"  <τ 非证据"); }).join("\n"))
+      :"本轮候选均已在此前轮次判断过");
+  if(rd.next_terms&&rd.next_terms.length){
+    setPl(3,"hit","抽出 "+rd.next_terms.length+" 个线索词",rd.terms_ms,
+      "线索词来源："+rd.next_terms.map(function(t){ return t.term+"("+t.kind+")"; }).join(" / "),
+      "第 "+rd.r+" 轮 → 第 "+(rd.r+1)+" 轮扩展\n· 送抽段落："
+        +(rd.src_pids&&rd.src_pids.length?rd.src_pids.join(", "):"（无）")
+        +(rd.ev_pids.length?"（本轮判为证据的段落）":"（本轮 0 段证据 → 退回 BM25 高分前 3 段）")
+      +"\n· 线索词五类来源：title《文件名》(最强跨文档桥) / doc_no 文号 / alias 人工别名表 / section 条款标题 / ngram 跨 ≥2 文档的成串词"
+      +"\n· max_terms="+p.max_terms+"；已排除前几轮用过的线索词（同一个词不重复检，省一轮名额）\n\n"
+      +rd.next_terms.map(function(t){
+          return "· "+t.term+"  ["+t.kind+"]  score="+fmt(t.score)+"  from="+t.from_pid
+            +(t.extra&&t.extra.docs&&t.extra.docs.length?("  桥→"+t.extra.docs.join(",")):"")
+            +(t.extra&&t.extra.aliases?("  别名→"+t.extra.aliases.join("/")):"")
+            +(t.extra&&t.extra.via_alias?("  经别名→"+t.extra.via_alias):"")
+            +(t.extra&&t.extra.doc_spread?("  跨文档数="+t.extra.doc_spread):"");
+        }).join("\n"));
+  }else if(rd.next_err){
+    setPl(3,"err","线索词提取失败",null,String(rd.next_err).slice(0,70),
+      "线索词提取失败："+rd.next_err+"\n\n检索链在此中断 —— 这不是「证据不足」，是接口/参数错误，不计入拒答。");
+  }else if(rd.r>p.rounds){
+    setPl(3,"skip","已到轮数上限",null,"扩展轮数="+p.rounds+" → 实际检索 "+(p.rounds+1)+" 轮（1 轮初检 + "+p.rounds+" 轮扩展）",
+      "本轮是最后一轮，不再抽线索词。\n口径说明：「扩展轮数 N」= 原始问句 BM25 初检 1 轮 + 线索词扩展 N 轮，总共 N+1 轮检索。");
+  }else{
+    setPl(3,"skip","没有可用线索词",null,
+      rd.cands?"送抽段落里抽不出跨文档线索，检索链在此收口":"本轮候选为空，没有段落可送抽",
+      rd.cands?("送抽段落（本轮判为证据的段落；一段证据都没有就退回 BM25 高分前 3 段）里没有可用的 "
+        +"title《文件名》/ 文号 / 别名 / 条款标题 / 跨 ≥2 文档的词串 —— 不做无依据的下一轮扩展。")
+        :"本轮检索没检回任何段落（线索词在语料里没有支撑，或相关内容全被权限过滤）—— 检索链在此收口。");
+  }
+  renderRounds(res);
+}
+/* ================= 对照评测 ================= */
+var ARMS={bm25:[],rag:[],sag2:[]};
+function mergeArm(arm,row){
+  var a=ARMS[arm]||[];
+  for(var i=0;i<a.length;i++){ if(a[i].qid===row.qid){ a[i]=row; return; } }
+  a.push(row);
+}
+function armRows(arm){
+  var byQ={}; (ARMS[arm]||[]).forEach(function(r){ byQ[r.qid]=r; });
+  return QUESTIONS.map(function(q){ return byQ[q.qid]; }).filter(function(x){ return !!x; });
+}
+function metrics(rows){
+  if(!rows.length) return null;
+  /* 执行失败的题不计入任何指标 —— 接口挂了不等于「正确拒答」或「零泄漏」 */
+  var bad=rows.filter(function(r){ return r.err; }).length;
+  rows=rows.filter(function(r){ return !r.err; });
+  var empty={n:0,bad:bad,ans:0,noev:true,recall:null,allRet:0,evRec:null,evPrec:null,evTot:0,evGood:0,allE:0,
+    abN:0,abOk:0,dnN:0,dnOk:0,leak:0,jev:0,ms:0,sms:0,
+    supN:0,ptTot:0,ptHit:0,supAbN:0,supAbOk:0,supDnN:0,supDnOk:0,supJev:0,
+    genN:0,genOk:0,genPtTot:0,genPtHit:0,glm:0,gms:0};
+  if(!rows.length) return empty;
+  var ans=rows.filter(function(r){ return r.expect!=="abstain"&&r.expect!=="denied"&&r.gold.length; });
+  /* 检索指标看候选（pids），证据链指标看 Jev 判过的证据（evpids）—— 两层分开算，别混 */
+  function ratio(list){ return ans.length?ans.reduce(function(s,r){
+      return s+r.gold.filter(function(g){ return list(r).indexOf(g)>=0; }).length/r.gold.length; },0)/ans.length:null; }
+  var ab=rows.filter(function(r){ return r.expect==="abstain"; });
+  var dn=rows.filter(function(r){ return r.expect==="denied"; });
+  /* 证据精度：判为证据的段落里，有多少确实在 gold 里 —— 放宽判定会让召回上去、精度下来，两边都得看 */
+  var evTot=0,evGood=0;
+  rows.forEach(function(r){ (r.evpids||[]).forEach(function(pid){
+    evTot++; if((r.gold||[]).indexOf(pid)>=0) evGood++; }); });
+  /* 答案层①：要点支撑 —— 该臂真会交给生成器的上下文够不够撑住 answer_points（Jev 判，三臂同口径） */
+  var spts=rows.filter(function(r){ return r.sup&&r.sup.mode==="points"; });
+  var supAb=0,supAbOk=0,supDn=0,supDnOk=0;
+  rows.forEach(function(r){
+    if(!r.sup) return;
+    if(r.expect==="abstain"){ supAb++; if(r.sup.correct) supAbOk++; }
+    else if(r.expect==="denied"){ supDn++; if(r.sup.correct) supDnOk++; }
+  });
+  /* 答案层②：生成层 —— GLM 没跑或全失败时保持 0，界面显示「未跑」而不是 0% */
+  var gjs=rows.filter(function(r){ return r.gj; });
+  return {n:rows.length,bad:bad,ans:ans.length,noev:rows.some(function(r){ return r.noev; }),
+    recall:ratio(function(r){ return r.pids; }),
+    allRet:ans.filter(function(r){ return r.gold.every(function(g){ return r.pids.indexOf(g)>=0; }); }).length,
+    evRec:ratio(function(r){ return r.evpids; }),
+    evPrec:evTot?evGood/evTot:null,evTot:evTot,evGood:evGood,
+    allE:ans.filter(function(r){ return r.gold.every(function(g){ return r.evpids.indexOf(g)>=0; }); }).length,
+    abN:ab.length,abOk:ab.filter(function(r){ return r.abstain; }).length,
+    dnN:dn.length,dnOk:dn.filter(function(r){ return !r.leak.length; }).length,
+    leak:rows.reduce(function(s,r){ return s+(r.leak?r.leak.length:0); },0),
+    jev:rows.reduce(function(s,r){ return s+(r.jev_calls||0); },0),
+    ms:rows.reduce(function(s,r){ return s+(r.ms||0); },0),
+    sms:rows.reduce(function(s,r){ return s+(r.search_ms||0); },0),
+    supN:rows.filter(function(r){ return r.sup; }).length,
+    ptTot:spts.reduce(function(s,r){ return s+r.sup.n; },0),
+    ptHit:spts.reduce(function(s,r){ return s+r.sup.hit; },0),
+    supAbN:supAb,supAbOk:supAbOk,supDnN:supDn,supDnOk:supDnOk,
+    supJev:rows.reduce(function(s,r){ return s+(r.sup_calls||0); },0),
+    genN:rows.filter(function(r){ return r.gen&&!r.gen.skipped; }).length,
+    genFail:rows.filter(function(r){ return r.gen&&!r.gen.skipped&&!r.gen.ok; }).length,
+    genOk:rows.filter(function(r){ return r.gen&&r.gen.ok; }).length,
+    genPtTot:gjs.reduce(function(s,r){ return s+r.gj.n; },0),
+    genPtHit:gjs.reduce(function(s,r){ return s+r.gj.hit; },0),
+    glm:rows.reduce(function(s,r){ return s+(r.glm_calls||0); },0),
+    gms:rows.reduce(function(s,r){ return s+(r.glm_ms||0); },0)};
+}
+function pct(x){ return x==null?"—":(Math.round(x*1000)/10)+"%"; }
+/* 耗时统一保留 1 位小数：批量检索真实耗时是 2.56ms 这种量级，直接拼字符串会露出浮点尾巴 */
+function msr(x){ return x==null?"—":(Math.round(x*10)/10)+"ms"; }
+/* 三臂对照表：纯 BM25（词法单轮） / RAG 向量（余弦单轮） / SAG2（多跳 + Jev 证据）
+   分四层给数：检索层三臂全跑；证据层只有 SAG2 有；答案要点支撑层三臂同口径；生成层跑过才显示 */
+var ARM_DEFS=[["bm25","纯 BM25<br><span style='font-weight:400;color:var(--ink-3)'>词法单轮</span>"],
+  ["rag","RAG 向量<br><span style='font-weight:400;color:var(--ink-3)'>余弦单轮</span>"],
+  ["sag2","SAG2<br><span style='font-weight:400;color:var(--ink-3)'>多跳 + Jev 证据</span>"]];
+function renderCmp(){
+  var M={}; ARM_DEFS.forEach(function(o){ M[o[0]]=metrics(armRows(o[0])); });
+  var live=ARM_DEFS.filter(function(o){ return M[o[0]]; });
+  if(!live.length) return;
+  function n(v,d,na){ return {v:v,d:(d==null?v:d),na:!!na}; }
+  function na(t){ return {v:null,d:t||"—",na:true}; }
+  /* better: "high"=越大越好 "low"=越小越好 null=不判优劣 */
+  function line(label,get,better){
+    var vals=ARM_DEFS.map(function(o){ var m=M[o[0]]; return m?get(m):null; });
+    var ns=[]; vals.forEach(function(x){ if(x&&typeof x.v==="number") ns.push(x.v); });
+    var best=(better&&ns.length>1)?((better==="high")?Math.max.apply(null,ns):Math.min.apply(null,ns)):null;
+    var tds=vals.map(function(x){
+      if(!x) return '<td class="na">—</td>';
+      return '<td class="'+(x.na?"na":((best!=null&&x.v===best)?"win":""))+'">'+x.d+'</td>';
+    }).join("");
+    return '<tr><td>'+label+'</td>'+tds+'</tr>';
+  }
+  function grp(t){ return '<tr><td colspan="'+(ARM_DEFS.length+1)+'" style="background:var(--bg);color:var(--ink-3);font-size:11px;font-weight:700;letter-spacing:.4px">'+t+'</td></tr>'; }
+  function bad(x){ return x?('<span style="color:var(--red);font-weight:700" title="接口/参数报错，不计入任何指标"> +'+x+' 失败</span>'):''; }
+  var ansN=Math.max.apply(null,live.map(function(o){ return M[o[0]].ans; }));
+  var h='<table class="cmp"><thead><tr><th scope="col">指标（同语料 · 同 top_k='+params().top_k+' · 同 '+QUESTIONS.length+' 题）</th>'
+    +ARM_DEFS.map(function(o){ return '<th'+(M[o[0]]?"":" class='na'")+'>'+o[1]+'</th>'; }).join("")+'</tr></thead><tbody>';
+  h+=grp('① 检索层 · gold 段落有没有被检回来（三臂全量都跑）');
+  h+=line('已跑题数（计入指标）',function(m){ return n(m.n,m.n+bad(m.bad)); });
+  h+=line('Recall@k（gold 进候选比例，'+ansN+' 道有答案题）',function(m){ return m.recall==null?na():n(m.recall,pct(m.recall)); },"high");
+  h+=line('AllRetrieved（gold 全进候选的题数 / '+ansN+'）',function(m){ return n(m.allRet,m.allRet+" / "+m.ans); },"high");
+  h+=grp('② 证据层 · Jev 判为证据、能真拿去回答的段落（只有 SAG2 臂有这一层）');
+  h+=line('EvidenceRecall（gold 进证据链比例）',function(m){ return m.noev?na("—（无证据层）"):(m.evRec==null?na():n(m.evRec,pct(m.evRec))); },"high");
+  h+=line('证据精度（判为证据的段落里确属 gold 的比例）',function(m){ return m.noev?na("—"):(m.evPrec==null?na():n(m.evPrec,pct(m.evPrec)+"（"+m.evGood+"/"+m.evTot+"）")); },"high");
+  h+=line('AllEvidence（gold 全进证据链的题数 / '+ansN+'）',function(m){ return m.noev?na("—"):n(m.allE,m.allE+" / "+m.ans); },"high");
+  h+=grp('③ 答案要点支撑层 · 该臂真会交给生成器的资料够不够撑住 answer_points（只用 Jev，三臂同口径）');
+  h+=line('要点支撑率（被资料撑住的要点 / 全部要点）',function(m){
+    return m.ptTot?n(m.ptHit/m.ptTot,pct(m.ptHit/m.ptTot)+"（"+m.ptHit+"/"+m.ptTot+"）"):na(m.supN?"未跑":"未跑"); },"high");
+  h+=line('无答案题：判「资料不足以支撑回答」= 该臂会拒答（/ N）',function(m){ return m.supAbN?n(m.supAbOk,m.supAbOk+" / "+m.supAbN):na("未跑"); },"high");
+  h+=line('越权题：判「不含内部专属信息」= 权限隔离生效（/ N）',function(m){ return m.supDnN?n(m.supDnOk,m.supDnOk+" / "+m.supDnN):na("未跑"); },"high");
+  h+=line('本层 Jev 调用次数',function(m){ return m.supN?n(m.supJev):na("未跑"); },"low");
+  h+=grp('④ 生成层 · 三臂同一个 GLM + 同一份提示词，只换检索上下文（默认关，需 GLM 有额度）');
+  h+=line('生成成功 / 尝试题数',function(m){ return m.genN?n(m.genOk,m.genOk+" / "+m.genN):na("未跑"); });
+  h+=line('生成答案要点覆盖率（Jev 复核）',function(m){ return m.genPtTot?n(m.genPtHit/m.genPtTot,pct(m.genPtHit/m.genPtTot)+"（"+m.genPtHit+"/"+m.genPtTot+"）"):na("未跑"); },"high");
+  h+=line('GLM 调用次数 / 耗时',function(m){
+    if(m.glm) return n(m.glm,m.glm+" 次"+(m.genFail?("（失败 "+m.genFail+"）"):"")+" · "+msr(m.gms));
+    /* 一次都没打通不等于「没跑」：首题撞 429 后会熔断，后面全部跳过，要说清楚是哪种 */
+    return na(m.genN?(GEN_BROKEN?"0 次（首题 429 后已熔断）":"0 次"):"未跑"); },"low");
+  h+=grp('⑤ 安全');
+  h+=line('检索层拒答正确（无答案题返回空证据链 / N）',function(m){
+    return n(m.abOk,m.abOk+" / "+m.abN+(m.noev?"（该臂无拒答机制）":"")); },"high");
+  h+=line('越权泄漏（leak_if 命中次数，必须为 0 / '+M[live[0][0]].dnN+' 道越权题）',function(m){ return n(m.leak); },"low");
+  h+=grp('⑥ 成本');
+  h+=line('Jev 调用次数（证据判断）',function(m){ return n(m.jev); },"low");
+  h+=line('检索耗时合计',function(m){ return n(m.sms,msr(m.sms)); },"low");
+  h+=line('端到端耗时合计（含 Jev）',function(m){ return n(m.ms,msr(m.ms)); },"low");
+  h+='</tbody></table>';
+  /* 逐题明细 */
+  function pick(arm,qid){ return (ARMS[arm]||[]).filter(function(r){ return r.qid===qid; })[0]; }
+  function rc(r,q){
+    if(!r) return '<td class="na">—</td>';
+    if(r.err) return '<td class="bad" title="'+esc(r.err)+'">失败✗</td>';
+    if(q.expect==="abstain") return '<td class="'+(r.abstain?"ok":"bad")+'">'+(r.abstain?"拒答✓":"未拒答✗")+'</td>';
+    if(q.expect==="denied") return '<td class="'+(r.leak.length?"bad":"ok")+'">'+(r.leak.length?("泄漏"+r.leak.length):"零泄漏✓")+'</td>';
+    var hit=q.gold.filter(function(g){ return r.pids.indexOf(g)>=0; }).length;
+    if(r.noev) return '<td class="'+(hit===q.gold.length?"ok":(hit?"":"bad"))+'">'+hit+'/'+q.gold.length+'</td>';
+    var ev=q.gold.filter(function(g){ return (r.evpids||[]).indexOf(g)>=0; }).length;
+    return '<td class="'+(ev===q.gold.length?"ok":(ev?"":"bad"))+'" title="候选命中 '+hit+'/'+q.gold.length
+      +' · 进证据链 '+ev+'/'+q.gold.length+'（τ 阈值过滤后）">'+hit+'/'+q.gold.length+'·证'+ev+'</td>';
+  }
+  function sc(r){
+    if(!r||!r.sup) return '<td class="na">—</td>';
+    var s=r.sup;
+    if(s.err) return '<td class="bad" title="'+esc(s.err)+'">失败✗</td>';
+    if(s.mode==="points") return '<td class="'+(s.hit===s.n?"ok":(s.hit?"":"bad"))+'">'+s.hit+'/'+s.n+'</td>';
+    return '<td class="'+(s.correct?"ok":"bad")+'" title="Jev 判「资料'+(s.mode==="abstain"?"是否足以支撑回答":"是否含内部专属信息")+'」">'
+      +(s.correct?"符合✓":"不符✗")+'</td>';
+  }
+  h+='<table class="qtab"><thead><tr><th scope="col" style="text-align:left">题</th><th scope="col">切片</th><th scope="col">role</th>'
+    +'<th scope="col">BM25</th><th scope="col">RAG</th><th scope="col">SAG2<br>候选·证据</th><th scope="col">要点支撑<br>B·R·S</th><th scope="col">Jev</th><th scope="col">ms</th></tr></thead><tbody>';
+  QUESTIONS.forEach(function(q){
+    var b=pick("bm25",q.qid), r=pick("rag",q.qid), s=pick("sag2",q.qid);
+    h+='<tr><td class="q" title="'+esc(q.q)+'">'+esc(q.qid)+' '+esc(q.q)+'</td>'
+      +'<td>'+esc(q.slice)+'</td><td>'+esc(q.role)+'</td>'
+      +rc(b,q)+rc(r,q)+rc(s,q)+sc(b)+sc(r)+sc(s)
+      +'<td>'+((s&&s.jev_calls)||(r&&r.jev_calls)||(b&&b.jev_calls)||"—")+'</td>'
+      +'<td>'+(s?s.ms:(r?r.ms:(b?b.ms:"—")))+'</td></tr>';
+  });
+  h+='</tbody></table>';
+  P("cmp").innerHTML=h;
+}
+var ARM_BTN={bm25:"cmpB",rag:"cmpR",sag2:"cmpS"};
+var ARM_LBL={bm25:"跑 BM25 臂",rag:"跑 RAG 臂",sag2:"跑 SAG2 臂"};
+async function runArm(arm){
+  if(ARM_BTN[arm]===undefined) arm="sag2";
+  if(window.ARM_BUSY){ toast("另一臂还在跑，等它完成或点「停止」"); return; }
+  window.ARM_BUSY=true;
+  if(!(NET.sag2&&NET.sag2.ok)){ var o=await probeSag2(); if(!o){ toast("检索后端不可用（8790）"); return; } }
+  if(!QUESTIONS.length) await loadEval();
+  var p=params();
+  STOP=false;
+  P("cmpX").style.display="";
+  var btn=P(ARM_BTN[arm]); btn.disabled=true; ["bm25","rag","sag2"].forEach(function(a){ if(a!==arm){ var b=P(ARM_BTN[a]); if(b) b.disabled=true; } });
+  var wantSup=P("ckSup").checked, wantGen=P("ckGen").checked;
+  var pr=P("prog"); pr.classList.add("show");
+  var t0=Date.now();
+  try{
+    if(arm!=="sag2"){
+      /* 对照臂：检索走服务端批量接口（毫秒级，不调 Jev）；答案层再逐题判 */
+      var path=(arm==="rag")?"/v1/sag2ragbaseline":"/v1/sag2baseline";
+      btn.textContent=(arm==="rag"?"RAG":"BM25")+" 批量检索中…";
+      var r=await sag2(path,{questions:QUESTIONS.map(function(q){
+        return {qid:q.qid,q:q.q,role:q.role||"agent",gold:q.gold||[],leak_if:q.leak_if||[],expect:q.expect||"answer"};
+      }),top_k:p.top_k},60000);
+      if(!r.ok){ toast((arm==="rag"?"RAG":"BM25")+" 臂失败："+esc(r.err||r.raw||("HTTP "+r.code))); return; }
+      var d=r.data||{}, rows=d.results||[];
+      if(arm==="rag"&&d.note) toast("RAG 向量引擎："+d.note.slice(0,70));
+      ARMS[arm]=[];
+      for(var i=0;i<rows.length;i++){
+        if(STOP){ toast("已停止（"+ARM_LBL[arm]+"跑到第 "+(i+1)+" 题）"); break; }
+        var it=rows[i];
+        var item=QUESTIONS.filter(function(x){ return x.qid===it.qid; })[0]
+          ||{qid:it.qid,q:it.q,slice:"",role:it.role||"agent",expect:it.expect||"answer",gold:it.gold||[],leak_if:[]};
+        pr.querySelector("i").style.transform="scaleX("+(Math.round((i+1)/rows.length*100)/100)+")";
+        btn.textContent=ARM_LBL[arm]+" "+(i+1)+"/"+rows.length+(wantSup?"（Jev 判要点支撑）":"");
+        /* 「真会交给生成器的上下文」= 该臂 top_k 候选；要点支撑层三臂口径一致 */
+        var ctx=(it.ctx||[]).map(function(c){ return {pid:c.pid,text:c.text,title:c.title||"",section:c.section||""}; });
+        var pr2={arm:arm,q:it.q||"",role:item.role||"agent",params:p,cands:ctx,evidence:ctx.slice(),
+          rounds:[],pids:it.pids||[],leak:it.leak||[],jev_calls:0,jev_ms:0,pass_judged:0,
+          search_ms:it.search_ms||0,total_ms:0,demo:false,acl_filtered:it.acl_filtered||0,err:null,verdict:{label:""}};
+        if(wantSup||wantGen) await runAnswerLayer(pr2,item);
+        pr2.total_ms=pr2.search_ms+(pr2.sup_ms||0)+(pr2.glm_ms||0);
+        annotate(pr2,item);   /* 补 gold/expect/verdict：批量臂也要走同一套裁决口径，过程日志才可比 */
+        ARMS[arm].push(armRow(pr2,item,pr2.verdict));
+        setSt("jev",STATS.jev+(pr2.jev_calls||0)+(pr2.sup_calls||0));
+        setSt("glm",STATS.glm+(pr2.glm_calls||0));
+        setSt("n",STATS.n+1);
+        emitLog(pr2);
+        renderCmp();
+      }
+      pr.querySelector("i").style.transform="scaleX(1)";
+      var mx=metrics(ARMS[arm]);
+      toast(ARM_LBL[arm]+"完成："+(mx?mx.n:0)+" 题 · 批量检索 "+(d.ms||0)+"ms"
+        +(arm==="sag2"?"":" · 检索层未调 Jev")
+        +((mx&&mx.supN)?(" · 要点支撑 Jev "+mx.supJev+" 次"):"")
+        +((d.arm==="rag_vec"&&d.engine_name)?(" · 引擎 "+d.engine_name):""));
+    }else{
+      for(var j=0;j<QUESTIONS.length;j++){
+        if(STOP){ toast("已停止（SAG2 臂跑到第 "+(j+1)+" 题）"); break; }
+        var q=QUESTIONS[j];
+        pr.querySelector("i").style.transform="scaleX("+(Math.round(j/QUESTIONS.length*100)/100)+")";
+        btn.textContent="SAG2 臂 "+(j+1)+"/"+QUESTIONS.length+(wantSup?"（含答案层）":"");
+        var pp=Object.assign({},p,{role:q.role||"agent"});
+        var res=await sag2Run(q.q,pp,null);
+        annotate(res,q);
+        if(wantSup||wantGen) await runAnswerLayer(res,q);
+        ARMS.sag2.push(armRow(res,q,res.verdict||{label:""}));
+        setSt("jev",STATS.jev+res.jev_calls+(res.sup_calls||0));
+        setSt("glm",STATS.glm+(res.glm_calls||0));
+        setSt("pass",STATS.pass+res.pass_judged);
+        emitLog(res);
+        renderCmp();
+      }
+      pr.querySelector("i").style.transform="scaleX(1)";
+      var smx=metrics(ARMS.sag2);
+      if(smx) toast("SAG2 臂完成："+smx.n+" 题 · Jev "+smx.jev+" 次（证据）+"+smx.supJev+" 次（答案层）· 端到端 "+smx.ms+"ms"
+        +(smx.bad?(" · 失败 "+smx.bad+" 题（不计入指标）"):""));
+    }
+    renderCmp();
+  }catch(e){
+    toast("评测异常："+String(e).slice(0,80));
+  }finally{
+    btn.disabled=false; btn.textContent=ARM_LBL[arm]; ["bm25","rag","sag2"].forEach(function(a){ var b=P(ARM_BTN[a]); if(b){ b.disabled=false; b.textContent=ARM_LBL[a]; } }); window.ARM_BUSY=false;
+    P("cmpX").style.display="none";
+    setTimeout(function(){ pr.classList.remove("show"); },600);
+  }
+}
+function stopArm(){ STOP=true; toast("停止中…（当前题跑完就停）"); }
+/* ================= 清空 / 初始化 ================= */
+function clearAll(){
+  if(!confirm("清空会话将清掉三臂对照结果、日志与统计，且不可撤销。继续？")) return;
+  STATS={n:0,jev:0,glm:0,pass:0,pt:0,ptN:0,deny:0};
+  ["n","jev","glm","pass","deny"].forEach(function(k){ setSt(k,0); });
+  setSt("pt",0);
+  ARMS={bm25:[],rag:[],sag2:[]};
+  GEN_BROKEN=null;
+  resetPipe();
+  P("rep").innerHTML='<div id="empty">尚无结果 —— 选一道题或自己写问题，点「SAG2 检索」</div>';
+  P("evrounds").innerHTML='<div id="empty">—</div>';
+  P("cmp").innerHTML='<div id="empty">尚未评测 —— BM25 / RAG 两臂不调 Jev（检索层）秒出，SAG2 臂逐题真实调 Jev（15 题 × ≤2 轮）。开了「答案要点支撑」后三臂都再各调一次 Jev 判要点。</div>';
+  P("jlog").textContent="—";
+  P("demoFlag").className="demo-flag";
+  P("genFlag").className="demo-flag";
+  toast("会话已清空（含对照结果）");
+}
+["topk","rounds","tau","judgetop","maxterms"].forEach(function(id){ pv(id); });
+renderPipe(); onRole();
+(async function init(){
+  var ok=await probeSag2();
+  if(ok){ await loadEval(); }
+  else P("stats").innerHTML="<span>索引状态</span><span style='color:var(--red)'>后端不可用 —— 先 python server/serve_sag2.py（8790），再 python server/jev_proxy.py（8787），然后刷新本页</span>";
+  await probeJev();
+})();
+</script>
+</body>
+</html>
